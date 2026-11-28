@@ -1,0 +1,179 @@
+import type { ReactNode } from "react";
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { colors, tones, type Tone } from "./theme";
+import { haptic } from "./haptics";
+import { useResponsive } from "./responsive";
+
+export type IconName = SymbolViewProps["name"];
+
+/**
+ * Écran défilant sous un en-tête natif. Sur iOS, `contentInsetAdjustmentBehavior="automatic"` est indispensable :
+ * c'est lui qui fait passer le grand titre en titre compact au défilement.
+ */
+export function Screen({ children, refreshing, onRefresh }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
+  // Téléphone : pleine largeur. Tablette : marges plus larges et contenu centré (voir useResponsive).
+  const { gutter, maxWidth, isTablet } = useResponsive();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.background }}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: isTablet ? 12 : 8, paddingBottom: 48 }}
+      refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} /> : undefined}
+    >
+      <View style={{ width: "100%", maxWidth, alignSelf: "center" }}>{children}</View>
+    </ScrollView>
+  );
+}
+
+export function Icon({ name, size = 18, color = colors.primary }: { name: IconName; size?: number; color?: string }) {
+  return <SymbolView name={name} size={size} tintColor={color} />;
+}
+
+export function IconTile({ name, tone = "primary", size = 40 }: { name: IconName; tone?: Tone; size?: number }) {
+  const palette = tones[tone];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: palette.bg }} className="items-center justify-center">
+      <Icon name={name} size={size * 0.45} color={palette.fg} />
+    </View>
+  );
+}
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <View className={`rounded-[22px] bg-white p-4 ${className}`} style={cardShadow}>{children}</View>;
+}
+
+/** Ombre très légère, comme les cartes système. */
+export const cardShadow = Platform.select({
+  ios: { shadowColor: "#0b2e27", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  android: { elevation: 1 },
+  default: {},
+});
+
+export function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
+  return (
+    <View className="mb-2 mt-7 flex-row items-end justify-between px-1">
+      <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#667a73]">{title}</Text>
+      {action}
+    </View>
+  );
+}
+
+/** Liste groupée façon Réglages iOS / Material : rangées séparées par un filet, dans un bloc arrondi. */
+export function ListGroup({ children, footer }: { children: ReactNode; footer?: string }) {
+  return (
+    <View>
+      <View className="overflow-hidden rounded-[22px] bg-white" style={cardShadow}>{children}</View>
+      {footer ? <Text className="mt-2 px-4 text-xs leading-[17px] text-[#94a59f]">{footer}</Text> : null}
+    </View>
+  );
+}
+
+export function ListRow({ icon, tone, title, subtitle, value, last, onPress, chevron, destructive }: {
+  icon?: IconName; tone?: Tone; title: string; subtitle?: string | null; value?: ReactNode; last?: boolean;
+  onPress?: () => void; chevron?: boolean; destructive?: boolean;
+}) {
+  const content = (
+    <View className="min-h-[56px] flex-row items-center gap-3 pl-4">
+      {icon ? <IconTile name={icon} tone={destructive ? "danger" : tone} size={32} /> : null}
+      <View className={`flex-1 flex-row items-center gap-3 py-3 pr-4 ${last ? "" : "border-b border-[#e3ebe7]"}`}>
+        <View className="flex-1">
+          <Text className={`text-[15px] font-semibold ${destructive ? "text-[#b42318]" : "text-[#13302a]"}`}>{title}</Text>
+          {subtitle ? <Text className="mt-0.5 text-[13px] leading-[18px] text-[#667a73]">{subtitle}</Text> : null}
+        </View>
+        {typeof value === "string" ? <Text className="max-w-[55%] text-right text-[14px] text-[#667a73]">{value}</Text> : value}
+        {chevron ? <Icon name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={13} color={colors.faint} /> : null}
+      </View>
+    </View>
+  );
+  if (!onPress) return content;
+  return (
+    <Pressable accessibilityRole="button" onPress={() => { haptic.tap(); onPress(); }} android_ripple={{ color: "#e2f3ec" }} className="active:bg-[#f2f6f4]">
+      {content}
+    </Pressable>
+  );
+}
+
+export function Pill({ label, tone = "neutral" }: { label: string; tone?: Tone }) {
+  const palette = tones[tone];
+  return (
+    <View style={{ backgroundColor: palette.bg }} className="rounded-full px-2.5 py-1">
+      <Text style={{ color: palette.fg }} className="text-[11px] font-bold">{label}</Text>
+    </View>
+  );
+}
+
+type ButtonVariant = "primary" | "secondary" | "destructive" | "plain";
+const buttonStyles: Record<ButtonVariant, { box: string; text: string; spinner: string }> = {
+  primary: { box: "bg-[#0a7a6a] active:bg-[#075a51]", text: "text-white", spinner: "#ffffff" },
+  secondary: { box: "bg-[#e2f3ec] active:bg-[#cfe9df]", text: "text-[#075a51]", spinner: colors.primary },
+  destructive: { box: "bg-[#fdecea] active:bg-[#f9d7d3]", text: "text-[#b42318]", spinner: colors.danger },
+  plain: { box: "bg-transparent active:bg-[#e2f3ec]", text: "text-[#0a7a6a]", spinner: colors.primary },
+};
+
+export function Button({ title, onPress, variant = "primary", icon, loading, disabled, compact }: {
+  title: string; onPress: () => void; variant?: ButtonVariant; icon?: IconName; loading?: boolean; disabled?: boolean; compact?: boolean;
+}) {
+  const style = buttonStyles[variant];
+  const inactive = Boolean(disabled || loading);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
+      disabled={inactive}
+      onPress={() => { haptic.tap(); onPress(); }}
+      className={`flex-row items-center justify-center gap-2 rounded-[14px] px-4 ${compact ? "min-h-[40px]" : "min-h-[50px]"} ${style.box} ${inactive ? "opacity-50" : ""}`}
+    >
+      {loading ? <ActivityIndicator color={style.spinner} /> : icon ? <Icon name={icon} size={16} color={style.spinner} /> : null}
+      <Text className={`text-[15px] font-bold ${style.text}`}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export function Notice({ tone = "accent", icon, title, children, action }: { tone?: Tone; icon: IconName; title?: string; children: ReactNode; action?: ReactNode }) {
+  const palette = tones[tone];
+  return (
+    <View style={{ backgroundColor: palette.bg }} className="rounded-[18px] p-4">
+      <View className="flex-row gap-3">
+        <Icon name={icon} size={18} color={palette.fg} />
+        <View className="flex-1">
+          {title ? <Text style={{ color: palette.fg }} className="text-[14px] font-bold">{title}</Text> : null}
+          <Text style={{ color: palette.fg }} className={`text-[13px] leading-[18px] ${title ? "mt-0.5" : ""}`}>{children}</Text>
+        </View>
+      </View>
+      {action ? <View className="mt-3">{action}</View> : null}
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, message, tone = "primary" }: { icon: IconName; title: string; message: string; tone?: Tone }) {
+  return (
+    <View className="items-center rounded-[22px] bg-white px-6 py-9" style={cardShadow}>
+      <IconTile name={icon} tone={tone} size={56} />
+      <Text className="mt-4 text-center text-[17px] font-bold text-[#13302a]">{title}</Text>
+      <Text className="mt-1.5 text-center text-[14px] leading-5 text-[#667a73]">{message}</Text>
+    </View>
+  );
+}
+
+export function LoadingState({ label }: { label: string }) {
+  return (
+    <View className="items-center py-16">
+      <ActivityIndicator size="large" color={colors.primary} />
+      <Text className="mt-3 text-[14px] text-[#667a73]">{label}</Text>
+    </View>
+  );
+}
+
+export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <Card className="mt-2">
+      <View className="flex-row items-center gap-3">
+        <IconTile name={{ ios: "wifi.exclamationmark", android: "cloud_off", web: "cloud_off" }} tone="danger" />
+        <View className="flex-1"><Text className="text-[15px] font-bold text-[#13302a]">Chargement impossible</Text><Text className="mt-0.5 text-[13px] text-[#667a73]">{message}</Text></View>
+      </View>
+      <View className="mt-4"><Button title="Réessayer" variant="secondary" onPress={onRetry} /></View>
+    </Card>
+  );
+}

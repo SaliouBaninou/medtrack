@@ -1,0 +1,163 @@
+import { useCallback, useState } from "react";
+import { Linking, Pressable, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { authClient } from "../../../lib/auth-client";
+import { getAlarmPermission, requestAlarmPermission, rescheduleDoseAlarms, type AlarmPermission } from "../../../lib/dose-alarms";
+import { groupBySlot, isAnswerable, type DoseSlot } from "../../../lib/doses";
+import { treatmentLines, useHomeInsights } from "../../../lib/home-insights";
+import { DoctorNotesSection, OtherIntakesCard, TreatmentsSection, WeekCard } from "../../../components/home-insights";
+import { dayLabel, relativeTime, todayIn, useNow, usePlanning } from "../../../lib/use-planning";
+import { DoctorInvitationCard } from "../../../components/doctor-invitation-card";
+import { SyncBanner } from "../../../components/sync-banner";
+import { haptic } from "../../../components/ui/haptics";
+import { Button, Card, Icon, IconTile, Notice, Screen, SectionHeader, cardShadow } from "../../../components/ui/primitives";
+import { ProgressRing } from "../../../components/ui/progress-ring";
+import { colors } from "../../../components/ui/theme";
+import { Columns } from "../../../components/ui/responsive";
+
+export default function HomeScreen() {
+  const { data: session } = authClient.useSession();
+  const { planning, refreshing, reload } = usePlanning();
+  const now = useNow();
+  const firstName = session?.user.name?.trim().split(/\s+/)[0] || "";
+  const [permission, setPermission] = useState<AlarmPermission>("granted");
+  // Semaine, traitements et retours du médecin (serveur) ; chaque bloc est masqué hors connexion.
+  const insights = useHomeInsights();
+  useFocusEffect(useCallback(() => { void getAlarmPermission().then(setPermission); }, []));
+
+  async function enableAlarms() {
+    const result = await requestAlarmPermission();
+    setPermission(result);
+    if (result === "granted") { haptic.success(); if (planning) await rescheduleDoseAlarms(planning.doses); }
+  }
+
+  const doses = planning?.doses ?? [];
+  const today = planning ? todayIn(planning.timeZone) : "";
+  const todayDoses = doses.filter((dose) => dose.localDate === today);
+  const answered = todayDoses.filter((dose) => dose.status !== "PENDING").length;
+  const taken = todayDoses.filter((dose) => dose.status === "TAKEN" || dose.status === "TAKEN_LATE").length;
+  const toAnswer = doses.filter((dose) => isAnswerable(dose, now));
+  const next = groupBySlot(doses.filter((dose) => dose.status === "PENDING")).find((slot) => slot.doses.some((dose) => isAnswerable(dose, now)) || new Date(slot.scheduledAt).getTime() > now);
+  const nextIsNow = Boolean(next?.doses.some((dose) => isAnswerable(dose, now)));
+  const todaySlots = groupBySlot(todayDoses);
+  const overdue = groupBySlot(doses.filter((dose) => dose.localDate < today && isAnswerable(dose, now)));
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={() => void reload("refresh")}>
+      <SyncBanner fromCache={planning?.source === "cache"} />
+      <Text className="px-1 text-[15px] text-[#667a73]">{firstName ? `Bonjour ${firstName},` : "Bonjour,"} {planning ? <Text className="capitalize">{dayLabel(today)}</Text> : null}</Text>
+
+      {/* Tablette : prochaine prise, journée et semaine à gauche ; rappels, traitements et retours du médecin à droite. */}
+      <View className="mt-4">
+        <Columns alignHeaders="right" left={<>
+        <View className="overflow-hidden rounded-[26px] bg-[#075a51] p-5" style={cardShadow}>
+          <View className="absolute -right-12 -top-14 h-44 w-44 rounded-full bg-white/5" />
+          <View className="absolute -right-2 top-10 h-24 w-24 rounded-full bg-white/5" />
+          <View className="flex-row items-center gap-2">
+            <Icon name={{ ios: nextIsNow ? "bell.badge.fill" : "clock.fill", android: nextIsNow ? "notifications_active" : "schedule", web: "schedule" }} size={15} color="#a8e3cf" />
+            <Text className="text-[12px] font-semibold uppercase tracking-[1px] text-[#a8e3cf]">{nextIsNow ? "C’est l’heure" : "Prochaine prise"}</Text>
+          </View>
+          {next ? (
+            <>
+              <Text className="mt-2 text-[40px] font-bold text-white" style={{ fontVariant: ["tabular-nums"] }}>{next.localTime}</Text>
+              <Text className="text-[14px] text-[#cfe9df]">{next.localDate === today ? relativeTime(next.scheduledAt, now) : <Text className="capitalize">{dayLabel(next.localDate, { weekday: "long", day: "numeric", month: "short" })}</Text>} · {next.doses.map((dose) => dose.medication.brandName).join(", ")}</Text>
+              {nextIsNow ? (
+                <View className="mt-4">
+                  <Button title="Répondre maintenant" variant="secondary" icon={{ ios: "checkmark.circle", android: "check_circle", web: "check_circle" }}
+                    onPress={() => router.push({ pathname: "/dose-response", params: { slot: next.scheduledAt, action: "open" } })} />
+                </View>
+              ) : permission === "granted" ? (
+                <View className="mt-3 flex-row items-center gap-1.5">
+                  <Icon name={{ ios: "bell.fill", android: "notifications", web: "notifications" }} size={12} color="#a8e3cf" />
+                  <Text className="text-[12px] text-[#a8e3cf]">Rappel programmé sur ce téléphone</Text>
+                </View>
+              ) : null}
+            </>
+          ) : (
+            <Text className="mt-2 text-[17px] font-semibold leading-6 text-white">{planning ? "Aucune prise prévue pour le moment." : "Chargement de votre traitement…"}</Text>
+          )}
+        </View>
+
+        {todayDoses.length > 0 && (
+          <Card className="mt-4">
+            <View className="flex-row items-center gap-4">
+              <ProgressRing value={todayDoses.length ? answered / todayDoses.length : 0} color={colors.primary} track={colors.primarySoft}>
+                <Text className="text-[16px] font-bold text-[#13302a]">{answered}/{todayDoses.length}</Text>
+              </ProgressRing>
+              <View className="flex-1">
+                <Text className="text-[16px] font-bold text-[#13302a]">Aujourd’hui</Text>
+                <Text className="mt-1 text-[13px] leading-[18px] text-[#667a73]">{taken} prise{taken > 1 ? "s" : ""} effectuée{taken > 1 ? "s" : ""}{toAnswer.length ? ` · ${toAnswer.length} à renseigner` : ""}</Text>
+              </View>
+            </View>
+          </Card>
+        )}
+
+        {planning ? <WeekCard daily={insights.daily} weekRate={insights.weekRate} today={today} /> : null}
+
+        {permission === "undetermined" || permission === "denied" ? (
+          <View className="mt-4">
+            <Notice tone="accent" icon={{ ios: "bell.slash.fill", android: "notifications_off", web: "notifications_off" }} title="Rappels désactivés"
+              action={permission === "undetermined"
+                ? <Button title="Activer les rappels" compact onPress={() => void enableAlarms()} />
+                : <Button title="Ouvrir les réglages" variant="secondary" compact onPress={() => void Linking.openSettings()} />}>
+              Sans notifications, vous ne serez pas prévenu à l’heure de vos prises.
+            </Notice>
+          </View>
+        ) : null}
+
+        </>} right={<>
+        {overdue.length > 0 && <>
+          <SectionHeader title="Sans réponse" />
+          <View className="overflow-hidden rounded-[22px] bg-white" style={cardShadow}>
+            {overdue.map((slot, index) => <ReminderRow key={slot.scheduledAt} slot={slot} now={now} last={index === overdue.length - 1} dateLabel={dayLabel(slot.localDate, { weekday: "short", day: "numeric" })} />)}
+          </View>
+        </>}
+
+        {todaySlots.length > 0 && <>
+          <SectionHeader title="Rappels d’aujourd’hui" />
+          <View className="overflow-hidden rounded-[22px] bg-white" style={cardShadow}>
+            {todaySlots.map((slot, index) => <ReminderRow key={slot.scheduledAt} slot={slot} now={now} last={index === todaySlots.length - 1} />)}
+          </View>
+        </>}
+
+        {planning ? <TreatmentsSection lines={treatmentLines(doses, insights.prescriptions, today)} today={today} /> : null}
+        {planning ? <OtherIntakesCard intakes={insights.otherIntakes} /> : null}
+        {planning ? <DoctorNotesSection notes={insights.notes} today={today} /> : null}
+        </>} />
+      </View>
+
+      <DoctorInvitationCard />
+    </Screen>
+  );
+}
+
+/** Un rappel de la journée : heure, médicaments, état (fait, à renseigner, à venir). Touché quand c'est l'heure : réponse. */
+function ReminderRow({ slot, now, last, dateLabel }: { slot: DoseSlot; now: number; last: boolean; dateLabel?: string }) {
+  const done = slot.doses.every((dose) => dose.status !== "PENDING" && dose.status !== "MISSED");
+  const missed = slot.doses.some((dose) => dose.status === "NOT_TAKEN" || dose.status === "MISSED");
+  const due = !done && slot.doses.some((dose) => isAnswerable(dose, now));
+  const state = done
+    ? missed ? { icon: { ios: "xmark.circle.fill", android: "cancel", web: "cancel" } as const, tone: "danger" as const, label: "Non pris" } : { icon: { ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" } as const, tone: "primary" as const, label: "Fait" }
+    : due ? { icon: { ios: "bell.badge.fill", android: "notifications_active", web: "notifications_active" } as const, tone: "danger" as const, label: "À renseigner" }
+      : { icon: { ios: "bell", android: "notifications", web: "notifications" } as const, tone: "indigo" as const, label: "À venir" };
+  const row = (
+    <View className="min-h-[60px] flex-row items-center gap-3 pl-4">
+      <IconTile name={state.icon} tone={state.tone} size={32} />
+      <View className={`flex-1 flex-row items-center gap-3 py-3 pr-4 ${last ? "" : "border-b border-[#e3ebe7]"}`}>
+        <Text className="w-[52px] text-[16px] font-bold text-[#13302a]" style={{ fontVariant: ["tabular-nums"] }}>{slot.localTime}</Text>
+        <View className="flex-1">
+          <Text className="text-[14px] font-semibold text-[#13302a]" numberOfLines={1}>{slot.doses.map((dose) => dose.medication.brandName).join(", ")}</Text>
+          <Text className="mt-0.5 text-[12px] text-[#667a73]">{dateLabel ? `${dateLabel} · ` : ""}{state.label}{slot.doses.some((dose) => dose.pendingSync) ? " · à envoyer" : ""}</Text>
+        </View>
+        {due ? <Icon name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={13} color={colors.faint} /> : null}
+      </View>
+    </View>
+  );
+  if (!due) return row;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Répondre à la prise de ${slot.localTime}`} android_ripple={{ color: colors.primarySoft }} className="active:bg-[#f2f6f4]"
+      onPress={() => { haptic.tap(); router.push({ pathname: "/dose-response", params: { slot: slot.scheduledAt, action: "open" } }); }}>
+      {row}
+    </Pressable>
+  );
+}
