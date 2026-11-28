@@ -1,10 +1,10 @@
 import { and, eq, inArray, isNull, ne, or, sql, notInArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
-  activeIngredient, contraindication, drugInformationSource, drugInteraction, medication, medicationIngredient,
-  patientAllergy, patientOtherIntake, prescription, prescriptionItem,
+  activeIngredient, contraindication, drugInformationSource, drugInteraction, medication, medicationClass, medicationIngredient,
+  opportunisticInfection, patient, patientAllergy, patientOtherIntake, precaution, prescription, prescriptionItem, therapeuticClass,
 } from "../db/schema.js";
-import { buildSafetyReport, type MedInfo, type SafetyReport } from "./drug-safety.rules.js";
+import { buildSafetyReport, type ContraindicationCriteria, type MedInfo, type PatientContext, type SafetyReport } from "./drug-safety.rules.js";
 import { intakeKey, intakeLabel } from "./other-intake.rules.js";
 
 export * from "./drug-safety.rules.js";
@@ -18,7 +18,37 @@ export const loadMedInfos = async (ids: string[], activeOnly: boolean): Promise<
   const rows = await db.select({ medicationId: medicationIngredient.medicationId, id: activeIngredient.id, name: activeIngredient.normalizedName, synonyms: activeIngredient.synonyms })
     .from(medicationIngredient).innerJoin(activeIngredient, eq(medicationIngredient.ingredientId, activeIngredient.id))
     .where(inArray(medicationIngredient.medicationId, meds.map((med) => med.id)));
-  return meds.map((med) => ({ ...med, ingredients: rows.filter((row) => row.medicationId === med.id).map(({ id, name, synonyms }) => ({ id, name, synonyms })) }));
+  const classes = await db.select({ medicationId: medicationClass.medicationId, classId: medicationClass.classId }).from(medicationClass)
+    .where(inArray(medicationClass.medicationId, meds.map((med) => med.id)));
+  return meds.map((med) => ({
+    ...med,
+    ingredients: rows.filter((row) => row.medicationId === med.id).map(({ id, name, synonyms }) => ({ id, name, synonyms })),
+    classIds: classes.filter((row) => row.medicationId === med.id).map((row) => row.classId),
+  }));
+};
+
+const yearsBetween = (dateOfBirth: string, now: Date) => {
+  const birth = new Date(`${dateOfBirth}T00:00:00Z`);
+  let years = now.getUTCFullYear() - birth.getUTCFullYear();
+  if (now.getUTCMonth() < birth.getUTCMonth() || (now.getUTCMonth() === birth.getUTCMonth() && now.getUTCDate() < birth.getUTCDate())) years--;
+  return years;
+};
+
+/** Ce que l'on sait du patient pour confronter les contre-indications : âge, sexe, tuberculose active (infections opportunistes). */
+export const loadPatientContext = async (patientId: string, now = new Date()): Promise<PatientContext | null> => {
+  const [row] = await db.select({ dateOfBirth: patient.dateOfBirth, gender: patient.gender, anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, patientId)).limit(1);
+  if (!row) return null;
+  const [tb] = await db.select({ id: opportunisticInfection.id }).from(opportunisticInfection).where(and(
+    eq(opportunisticInfection.patientId, patientId), isNull(opportunisticInfection.retractedAt), eq(opportunisticInfection.status, "ACTIVE"),
+    inArray(opportunisticInfection.condition, ["TUBERCULOSIS_PULMONARY", "TUBERCULOSIS_EXTRAPULMONARY"]),
+  )).limit(1);
+  const gender = row.gender.trim().toLowerCase();
+  return {
+    // Compte anonymisé : la date de naissance est ramenée au 1er janvier, l'âge reste approximatif mais exploitable.
+    age: row.dateOfBirth ? yearsBetween(row.dateOfBirth, now) : null,
+    sex: gender.startsWith("f") ? "F" : gender.startsWith("m") || gender.startsWith("h") ? "M" : null,
+    activeTuberculosis: Boolean(tb),
+  };
 };
 
 /** Médicaments des lignes en vigueur des ordonnances actives ou en pause du patient. */
@@ -62,17 +92,23 @@ export const loadActiveIntakeInfos = async (patientId: string): Promise<MedInfo[
 
 const sourceColumns = { name: drugInformationSource.name, publisher: drugInformationSource.publisher, reference: drugInformationSource.reference };
 
-/** Interactions documentées (non rejetées) entre les substances données. */
-export const loadInteractions = async (ingredientIds: string[]) => {
-  if (ingredientIds.length < 2) return [];
+/** Interactions documentées (non rejetées) entre les substances données, et entre une substance et une classe présente. */
+export const loadInteractions = async (ingredientIds: string[], classIds: string[] = []) => {
+  if (!ingredientIds.length) return [];
+  const pairs = ingredientIds.length >= 2 ? and(inArray(drugInteraction.ingredientAId, ingredientIds), inArray(drugInteraction.ingredientBId, ingredientIds)) : undefined;
+  const byClass = classIds.length ? and(inArray(drugInteraction.ingredientAId, ingredientIds), inArray(drugInteraction.classBId, classIds)) : undefined;
+  if (!pairs && !byClass) return [];
   const rows = await db.select({
-    id: drugInteraction.id, ingredientAId: drugInteraction.ingredientAId, ingredientBId: drugInteraction.ingredientBId,
+    id: drugInteraction.id, ingredientAId: drugInteraction.ingredientAId, ingredientBId: drugInteraction.ingredientBId, classBId: drugInteraction.classBId, classBName: therapeuticClass.name,
     severity: drugInteraction.severity, description: drugInteraction.description, clinicalConsequence: drugInteraction.clinicalConsequence,
     recommendation: drugInteraction.recommendation, status: drugInteraction.status, source: sourceColumns,
   }).from(drugInteraction).leftJoin(drugInformationSource, eq(drugInteraction.sourceId, drugInformationSource.id))
-    .where(and(inArray(drugInteraction.ingredientAId, ingredientIds), inArray(drugInteraction.ingredientBId, ingredientIds), ne(drugInteraction.status, "REJECTED")));
+    .leftJoin(therapeuticClass, eq(drugInteraction.classBId, therapeuticClass.id))
+    .where(and(or(pairs, byClass), ne(drugInteraction.status, "REJECTED")));
   return rows.map((row) => ({ ...row, source: row.source?.name ? row.source : null }));
 };
+
+const classIdsOf = (meds: MedInfo[]) => [...new Set(meds.flatMap((med) => med.classIds ?? []))];
 
 export const loadAllergies = (patientId: string) =>
   db.select({ id: patientAllergy.id, substance: patientAllergy.substance, allergyType: patientAllergy.allergyType, status: patientAllergy.status })
@@ -94,12 +130,18 @@ export const checkPrescriptionSafety = async (params: { patientId: string | null
   const ingredientIds = [...new Set([...prescribed, ...current].flatMap((med) => med.ingredients.map((ing) => ing.id)))];
   const prescribedIngredientIds = [...new Set(prescribed.flatMap((med) => med.ingredients.map((ing) => ing.id)))];
 
-  const interactions = await loadInteractions(ingredientIds);
+  const interactions = await loadInteractions(ingredientIds, classIdsOf([...prescribed, ...current]));
   const allergies = params.patientId ? await loadAllergies(params.patientId) : [];
+  const patientContext = params.patientId ? await loadPatientContext(params.patientId) : null;
+  const precautions = prescribed.length === 0 ? [] : await db.select({
+    id: precaution.id, medicationId: precaution.medicationId, ingredientId: precaution.ingredientId,
+    category: precaution.category, description: precaution.description, status: precaution.status, source: sourceColumns,
+  }).from(precaution).leftJoin(drugInformationSource, eq(precaution.sourceId, drugInformationSource.id))
+    .where(and(ne(precaution.status, "REJECTED"), or(inArray(precaution.medicationId, uniqueIds), prescribedIngredientIds.length ? inArray(precaution.ingredientId, prescribedIngredientIds) : sql`false`)));
 
   const contraindications = prescribed.length === 0 ? [] : await db.select({
     id: contraindication.id, medicationId: contraindication.medicationId, ingredientId: contraindication.ingredientId,
-    category: contraindication.category, description: contraindication.description, status: contraindication.status, source: sourceColumns,
+    category: contraindication.category, description: contraindication.description, status: contraindication.status, criteria: contraindication.criteria, source: sourceColumns,
   }).from(contraindication).leftJoin(drugInformationSource, eq(contraindication.sourceId, drugInformationSource.id))
     .where(and(
       ne(contraindication.status, "REJECTED"),
@@ -113,6 +155,8 @@ export const checkPrescriptionSafety = async (params: { patientId: string | null
     prescribed, current, unknownMedicationIds,
     interactions,
     allergies,
-    contraindications: contraindications.map((row) => ({ ...row, source: row.source?.name ? row.source : null })),
+    contraindications: contraindications.map((row) => ({ ...row, criteria: row.criteria as ContraindicationCriteria | null, source: row.source?.name ? row.source : null })),
+    precautions: precautions.map((row) => ({ ...row, source: row.source?.name ? row.source : null })),
+    patient: patientContext,
   });
 };

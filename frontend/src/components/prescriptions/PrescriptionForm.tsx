@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SafetyFindings } from "./SafetyFindings"
 import { formatDate } from "@/lib/format"
+import { DemoCatalogBanner } from "@/components/drug/DemoCatalogBanner"
 import {
   checkPrescriptionSafety, lineChangeReasonLabels, useMedicationSearch, usePatientTreatmentLines, useSavePrescription, useValidatePrescription,
   type LineChangeReason, type MedicationOption, type Prescription, type PrescriptionPayload, type SafetyReport, type Schedule,
@@ -176,6 +177,7 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
         <DialogDescription>{step === "edit" ? (offersDraft ? "Un brouillon n’est pas visible du patient et ne déclenche aucune prise. La validation vérifie interactions, doublons et allergies, puis attribue un numéro." : "Les interactions, doublons et allergies sont vérifiés avant l’enregistrement.") : "Examinez les alertes avant de valider."}</DialogDescription>
       </DialogHeader>
 
+      <DemoCatalogBanner compact />
       {step === "edit" && <div className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm"><span className="font-medium">Début *</span><Input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>

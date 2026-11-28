@@ -63,7 +63,7 @@ const describe = (findings: readonly Finding[]): DesiredInteractionAlert => {
   const others = findings.length - 1;
   return {
     severity,
-    title: findings.length === 1 ? `Interaction possible : ${first.medications.join(" + ")}` : `${findings.length} interactions possibles avec ce que le patient prend en plus`,
+    title: findings.length === 1 ? `Interaction possible : ${first.medications.join(" + ")}` : `${findings.length} interactions possibles dans le traitement du patient`,
     message: `${first.description}${others > 0 ? ` (et ${others} autre${others > 1 ? "s" : ""})` : ""}`.slice(0, 500),
     data: { keys: findings.map((finding) => finding.key), findings: [...findings] },
   };

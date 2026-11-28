@@ -12,7 +12,7 @@ const severityLabels: Record<string, string> = {
   INSUFFICIENT_DATA: "Données insuffisantes",
   CHECK: "À vérifier",
 }
-const kindLabels: Record<SafetyFinding["kind"], string> = { INTERACTION: "Interaction", DUPLICATE: "Doublon", ALLERGY: "Allergie", CONTRAINDICATION: "Contre-indication" }
+const kindLabels: Record<SafetyFinding["kind"], string> = { INTERACTION: "Interaction", DUPLICATE: "Doublon", ALLERGY: "Allergie", CONTRAINDICATION: "Contre-indication", PRECAUTION: "Précaution" }
 
 function reviewLabel(status: string) {
   if (status === "SYSTEM") return null

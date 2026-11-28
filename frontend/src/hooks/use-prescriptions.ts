@@ -25,7 +25,7 @@ export interface SafetySource { name: string; publisher: string | null; referenc
 
 export interface SafetyFinding {
   key: string
-  kind: "INTERACTION" | "DUPLICATE" | "ALLERGY" | "CONTRAINDICATION"
+  kind: "INTERACTION" | "DUPLICATE" | "ALLERGY" | "CONTRAINDICATION" | "PRECAUTION"
   severity: string
   withCurrentTreatment: boolean
   medications: string[]

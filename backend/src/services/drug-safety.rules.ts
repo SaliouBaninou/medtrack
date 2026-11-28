@@ -6,12 +6,15 @@ import { normalizeText } from "../utils/text.js";
  */
 
 export type Source = { name: string; publisher: string | null; reference: string | null };
-export type MedInfo = { id: string; name: string; ingredients: { id: string; name: string; synonyms: string[] }[] };
+export type MedInfo = { id: string; name: string; ingredients: { id: string; name: string; synonyms: string[] }[]; classIds?: string[] };
 
 export type InteractionRow = {
   id: string;
   ingredientAId: string;
-  ingredientBId: string;
+  /** Une interaction vise soit une autre substance, soit toute une classe thérapeutique (P4). */
+  ingredientBId: string | null;
+  classBId?: string | null;
+  classBName?: string | null;
   severity: string;
   description: string;
   clinicalConsequence: string | null;
@@ -22,6 +25,11 @@ export type InteractionRow = {
 
 export type AllergyRow = { id: string; substance: string; allergyType: string; status: string };
 
+/** Critères structurés d'une contre-indication (P4), confrontés à ce que l'on sait du patient. */
+export type ContraindicationCriteria = { minAge?: number; maxAge?: number; sex?: "F" | "M"; activeTuberculosis?: boolean };
+/** Ce que l'on sait du patient : null = inconnu (le critère n'est alors pas considéré comme rempli). */
+export type PatientContext = { age: number | null; sex: "F" | "M" | null; activeTuberculosis: boolean };
+
 export type ContraindicationRow = {
   id: string;
   medicationId: string | null;
@@ -30,9 +38,33 @@ export type ContraindicationRow = {
   description: string;
   status: string;
   source: Source | null;
+  criteria?: ContraindicationCriteria | null;
 };
 
-export type FindingKind = "INTERACTION" | "DUPLICATE" | "ALLERGY" | "CONTRAINDICATION";
+export type PrecautionRow = { id: string; medicationId: string | null; ingredientId: string | null; category: string; description: string; status: string; source: Source | null };
+
+/**
+ * Une contre-indication s'applique au patient si TOUS ses critères sont remplis (et qu'il en a au moins un).
+ * Un critère sur une donnée inconnue (âge, sexe) n'est pas rempli : l'alerte reste « à vérifier ».
+ */
+export const criteriaApply = (criteria: ContraindicationCriteria | null | undefined, patient: PatientContext | null): boolean => {
+  if (!criteria || !patient) return false;
+  const checks: boolean[] = [];
+  if (criteria.minAge !== undefined) checks.push(patient.age !== null && patient.age >= criteria.minAge);
+  if (criteria.maxAge !== undefined) checks.push(patient.age !== null && patient.age <= criteria.maxAge);
+  if (criteria.sex) checks.push(patient.sex === criteria.sex);
+  if (criteria.activeTuberculosis) checks.push(patient.activeTuberculosis);
+  return checks.length > 0 && checks.every(Boolean);
+};
+
+/** Lecture humaine des critères, pour l'alerte. */
+export const describeCriteria = (criteria: ContraindicationCriteria) => [
+  criteria.minAge !== undefined && criteria.maxAge !== undefined ? `âge ${criteria.minAge} à ${criteria.maxAge} ans` : criteria.minAge !== undefined ? `âge ≥ ${criteria.minAge} ans` : criteria.maxAge !== undefined ? `âge ≤ ${criteria.maxAge} ans` : null,
+  criteria.sex ? (criteria.sex === "F" ? "femme" : "homme") : null,
+  criteria.activeTuberculosis ? "tuberculose active" : null,
+].filter(Boolean).join(", ");
+
+export type FindingKind = "INTERACTION" | "DUPLICATE" | "ALLERGY" | "CONTRAINDICATION" | "PRECAUTION";
 
 export type SafetyFinding = {
   /** Identifiant stable : le médecin acquitte chaque alerte par sa clé. */
@@ -86,9 +118,13 @@ export const buildSafetyReport = (input: {
   interactions: InteractionRow[];
   allergies: AllergyRow[];
   contraindications: ContraindicationRow[];
+  precautions?: PrecautionRow[];
+  patient?: PatientContext | null;
 }): SafetyReport => {
   const findings: SafetyFinding[] = [];
-  const interactionByPair = new Map(input.interactions.map((row) => [pairKey(row.ingredientAId, row.ingredientBId), row]));
+  const interactionByPair = new Map(input.interactions.filter((row) => row.ingredientBId).map((row) => [pairKey(row.ingredientAId, row.ingredientBId!), row]));
+  // Interactions « substance × classe » : indexées par substance.
+  const classInteractions = input.interactions.filter((row) => row.classBId);
   const ingredientName = new Map([...input.prescribed, ...input.current].flatMap((med) => med.ingredients.map((ing) => [ing.id, ing.name] as const)));
 
   // Paires à examiner : nouvelle ordonnance entre elle, puis nouvelle ordonnance × traitements en cours.
@@ -123,8 +159,23 @@ export const buildSafetyReport = (input: {
         if (!row) continue;
         findings.push({
           key: `INTERACTION:${row.id}:${medKey}`, kind: "INTERACTION", severity: row.severity, withCurrentTreatment: withCurrent,
-          medications: meds, substances: [ingredientName.get(row.ingredientAId) ?? ia.name, ingredientName.get(row.ingredientBId) ?? ib.name],
+          medications: meds, substances: [ingredientName.get(row.ingredientAId) ?? ia.name, ingredientName.get(row.ingredientBId!) ?? ib.name],
           description: [row.description, row.clinicalConsequence].filter(Boolean).join(" "),
+          recommendation: row.recommendation, reviewStatus: row.status, source: row.source,
+          requiresJustification: BLOCKING_INTERACTION_SEVERITIES.has(row.severity),
+        });
+      }
+    }
+    // Substance de l'un × classe thérapeutique de l'autre (dans les deux sens).
+    for (const [x, y] of [[a, b], [b, a]] as const) {
+      for (const row of classInteractions) {
+        if (!(y.classIds ?? []).includes(row.classBId!)) continue;
+        const ing = x.ingredients.find((item) => item.id === row.ingredientAId);
+        if (!ing) continue;
+        findings.push({
+          key: `INTERACTION:${row.id}:${medKey}`, kind: "INTERACTION", severity: row.severity, withCurrentTreatment: withCurrent,
+          medications: meds, substances: [ing.name, row.classBName ?? "classe thérapeutique"],
+          description: [`${x.name} (${ing.name}) et ${y.name} (${row.classBName ?? "classe concernée"}) :`, row.description, row.clinicalConsequence].filter(Boolean).join(" "),
           recommendation: row.recommendation, reviewStatus: row.status, source: row.source,
           requiresJustification: BLOCKING_INTERACTION_SEVERITIES.has(row.severity),
         });
@@ -147,13 +198,30 @@ export const buildSafetyReport = (input: {
     }
   }
 
-  // Contre-indications documentées : affichées pour vérification, le système ne peut pas les confronter à l'état du patient.
+  // Contre-indications : confrontées au patient quand elles ont des critères structurés (âge, sexe, tuberculose active) ;
+  // applicables, elles exigent une justification ; sinon elles restent affichées « à vérifier ».
   for (const row of input.contraindications) {
     for (const med of input.prescribed) {
       const concerns = row.medicationId === med.id || med.ingredients.some((ing) => ing.id === row.ingredientId);
       if (!concerns) continue;
+      const applies = criteriaApply(row.criteria, input.patient ?? null);
       findings.push({
-        key: `CONTRAINDICATION:${row.id}:${med.id}`, kind: "CONTRAINDICATION", severity: "CHECK", withCurrentTreatment: false,
+        key: `CONTRAINDICATION:${row.id}:${med.id}`, kind: "CONTRAINDICATION", severity: applies ? "CONTRAINDICATED" : "CHECK", withCurrentTreatment: false,
+        medications: [med.name], substances: row.ingredientId ? [ingredientName.get(row.ingredientId) ?? ""].filter(Boolean) : [],
+        description: `${row.category} : ${row.description}${applies && row.criteria ? ` — s'applique à ce patient (${describeCriteria(row.criteria)}).` : ""}`,
+        recommendation: applies ? "Contre-indication applicable à ce patient : ne prescrire qu'après réévaluation." : null,
+        reviewStatus: row.status, source: row.source, requiresJustification: applies,
+      });
+    }
+  }
+
+  // Précautions d'emploi documentées : information, jamais bloquantes.
+  for (const row of input.precautions ?? []) {
+    for (const med of input.prescribed) {
+      const concerns = row.medicationId === med.id || med.ingredients.some((ing) => ing.id === row.ingredientId);
+      if (!concerns) continue;
+      findings.push({
+        key: `PRECAUTION:${row.id}:${med.id}`, kind: "PRECAUTION", severity: "PRECAUTION", withCurrentTreatment: false,
         medications: [med.name], substances: row.ingredientId ? [ingredientName.get(row.ingredientId) ?? ""].filter(Boolean) : [],
         description: `${row.category} : ${row.description}`, recommendation: null, reviewStatus: row.status, source: row.source, requiresJustification: false,
       });

@@ -13,6 +13,7 @@ import { recordAudit } from "../services/audit.js";
 import { requireAuthentication, requireRole } from "../middleware/authentication.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { validate } from "../utils/schema-validator.js";
+import { evaluateInteractionAlertSafely } from "../services/other-intakes.js";
 import { createAllergySchema, createConsultationSchema, createDiagnosisSchema, createHistorySchema, createVitalSignSchema, entryParams, patientIdParam, updateAllergySchema, updateConsultationSchema, updateDiagnosisSchema, updateHistorySchema, updateVitalSignSchema } from "../zod-schema/medical-records.js";
 
 const router = Router();
@@ -88,6 +89,8 @@ router.post("/patients/:patientId/allergies", requireAuthentication, requireRole
     const data = req.body as Infer<typeof createAllergySchema>;
     const [item] = await db.insert(patientAllergy).values({ id: randomUUID(), patientId: access.patientId, etablissementId, allergyType: data.allergyType, substance: data.substance, manifestations: data.manifestations ?? null, severity: isPatientSelf ? null : data.severity ?? null, discoveredAt: data.discoveredAt ?? null, informationSource: isPatientSelf ? "Déclaration du patient depuis l’application mobile" : data.informationSource ?? null, status: isPatientSelf ? "SUSPECTED" : data.status, notes: data.notes ?? null, createdByUserId: getActor(res)! }).returning();
     await writeAudit(access, getActor(res)!, "CREATE", "ALLERGY", item!.id);
+    // Une allergie déclarée après la prescription peut concerner un traitement en cours (P4).
+    await evaluateInteractionAlertSafely(access.patientId);
     return res.status(201).json({ success: true, item });
   } catch (error) { console.error("Patient allergy creation failed"); return res.status(500).json({ success: false, message: "Impossible d'enregistrer cette allergie." }); }
 });
@@ -163,6 +166,8 @@ for (const editable of editables) {
         auditStatement({ actorUserId: actor, actorRole: res.locals.user!.role ?? null, patientId: access.patientId, etablissementId: access.etablissementId, action: "UPDATE", entityType: editable.entityType, entityId: current.id, metadata: { changedFields: diff.changedFields } }),
         db.update(table).set(toColumnValues(diff.newValues, editable.timestamps)).where(eq(table.id, current.id)).returning(),
       ] as unknown as [BatchItem<"pg">, BatchItem<"pg">, BatchItem<"pg">]) as unknown as [unknown, unknown, Record<string, unknown>[]];
+      // Allergie confirmée, écartée ou modifiée : l'analyse des traitements en cours est refaite (P4).
+      if (editable.entityType === "ALLERGY") await evaluateInteractionAlertSafely(access.patientId);
       return res.json({ success: true, item, changedFields: diff.changedFields });
     } catch (error) {
       console.error("Medical record correction failed", error);

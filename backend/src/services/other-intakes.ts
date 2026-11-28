@@ -1,7 +1,7 @@
 import { and, asc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db/index.js";
-import { activeIngredient, alert, alertEvent, medication, patient, patientOtherIntake } from "../db/schema.js";
+import { activeIngredient, alert, alertEvent, medication, patient, patientOtherIntake, prescription, prescriptionSafetyOverride } from "../db/schema.js";
 import { buildSafetyReport, loadActiveIntakeInfos, loadAllergies, loadCurrentTreatmentMedicationIds, loadInteractions, loadMedInfos } from "./drug-safety.js";
 import { leavesCare } from "./care-status.rules.js";
 import {
@@ -22,7 +22,7 @@ export const analyzePatientIntakes = async (patientId: string) => {
   const ingredientIds = [...new Set([...intakes, ...current].flatMap((med) => med.ingredients.map((ing) => ing.id)))];
   const report = buildSafetyReport({
     prescribed: intakes, current, unknownMedicationIds: [],
-    interactions: await loadInteractions(ingredientIds), allergies: await loadAllergies(patientId), contraindications: [],
+    interactions: await loadInteractions(ingredientIds, [...new Set([...intakes, ...current].flatMap((med) => med.classIds ?? []))]), allergies: await loadAllergies(patientId), contraindications: [],
   });
   return {
     findings: report.findings,
@@ -30,6 +30,27 @@ export const analyzePatientIntakes = async (patientId: string) => {
     unrecognized: report.medicationsWithoutIngredients,
     flagged: new Set(report.findings.flatMap((finding) => intakeIdsOf(finding.key))),
   };
+};
+
+/**
+ * Réanalyse des traitements en cours entre eux (P4) : utile quand la base documentaire évolue (interaction ajoutée,
+ * corrigée ou validée) ou qu'une allergie est déclarée après la prescription. Les alertes déjà justifiées par le
+ * médecin à la prescription (dérogation enregistrée) ne sont pas répétées.
+ */
+export const analyzeCurrentTreatments = async (patientId: string) => {
+  const current = await loadMedInfos(await loadCurrentTreatmentMedicationIds(patientId), false);
+  if (current.length === 0) return [];
+  const ingredientIds = [...new Set(current.flatMap((med) => med.ingredients.map((ing) => ing.id)))];
+  const report = buildSafetyReport({
+    prescribed: current, current: [], unknownMedicationIds: [],
+    interactions: await loadInteractions(ingredientIds, [...new Set(current.flatMap((med) => med.classIds ?? []))]),
+    allergies: await loadAllergies(patientId), contraindications: [],
+  });
+  const overrides = await db.select({ findings: prescriptionSafetyOverride.findings }).from(prescriptionSafetyOverride)
+    .innerJoin(prescription, eq(prescriptionSafetyOverride.prescriptionId, prescription.id)).where(eq(prescription.patientId, patientId));
+  const justified = new Set(overrides.flatMap((row) => ((row.findings as { key?: string }[] | null) ?? []).map((finding) => finding.key).filter(Boolean)));
+  return report.findings.filter((finding) => (finding.kind === "INTERACTION" || finding.kind === "DUPLICATE" || finding.kind === "ALLERGY") && !justified.has(finding.key))
+    .map((finding) => ({ ...finding, withCurrentTreatment: true }));
 };
 
 const RESOLVED_BY_SYSTEM = "AUTO_RESOLVED";
@@ -40,7 +61,9 @@ export const evaluateInteractionAlert = async (patientId: string, now = new Date
   // Patient sorti du suivi (transfert, arrêt, décès) : plus aucune alerte, ses alertes ouvertes ont été clôturées au changement de statut.
   if (!profile?.etablissementId || profile.anonymizedAt || leavesCare(profile.careStatus)) return { action: "NONE" as const };
 
-  const { findings } = await analyzePatientIntakes(patientId);
+  // Une seule alerte « interaction » : prises déclarées en plus et traitements en cours entre eux.
+  const [{ findings: intakeFindings }, treatmentFindings] = await Promise.all([analyzePatientIntakes(patientId), analyzeCurrentTreatments(patientId)]);
+  const findings = [...new Map([...intakeFindings, ...treatmentFindings].map((finding) => [finding.key, finding])).values()];
   const alerts = await db.select({ id: alert.id, status: alert.status, data: alert.data, resolvedByUserId: alert.resolvedByUserId })
     .from(alert).where(and(eq(alert.patientId, patientId), eq(alert.type, "INTERACTION")));
   const keysOf = (data: unknown) => ((data as { keys?: unknown } | null)?.keys as string[] | undefined) ?? [];
@@ -135,8 +158,16 @@ export const intakeSuggestions = async (category: IntakeCategory, query: string)
 };
 
 /** Réanalyse tous les patients qui déclarent une prise en cours : après l'ajout d'une interaction à la base. */
+/**
+ * Après un changement de la base documentaire : réanalyse de tous les patients concernés, ceux qui déclarent une prise
+ * en plus ET ceux qui ont un traitement en cours (P4 : une interaction validée entre deux médicaments déjà prescrits alerte le médecin).
+ */
 export const reevaluateAllIntakeAlerts = async () => {
-  const rows = await db.selectDistinct({ patientId: patientOtherIntake.patientId }).from(patientOtherIntake).where(isNull(patientOtherIntake.stoppedOn));
-  for (const row of rows) await evaluateInteractionAlertSafely(row.patientId);
-  return rows.length;
+  const [withIntakes, withTreatments] = await Promise.all([
+    db.selectDistinct({ patientId: patientOtherIntake.patientId }).from(patientOtherIntake).where(isNull(patientOtherIntake.stoppedOn)),
+    db.selectDistinct({ patientId: prescription.patientId }).from(prescription).where(inArray(prescription.status, ["ACTIVE", "PAUSED"])),
+  ]);
+  const ids = [...new Set([...withIntakes, ...withTreatments].map((row) => row.patientId))];
+  for (const id of ids) await evaluateInteractionAlertSafely(id);
+  return ids.length;
 };

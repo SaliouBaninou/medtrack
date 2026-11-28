@@ -1,16 +1,19 @@
 import { Router } from "express";
 import { reevaluateAllIntakeAlerts } from "../services/other-intakes.js";
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { canEditKnowledge, importPairKey, mapImportRows, parseCsv, reviewRefusal, type KnowledgeActor } from "../services/drug-knowledge.rules.js";
+import { recordAudit } from "../services/audit.js";
 import type { infer as Infer } from "zod";
 import { randomUUID } from "node:crypto";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db/index.js";
-import { activeIngredient, adverseEffect, contraindication, drugInformationEvidence, drugInformationReview, drugInformationSource, drugInteraction, medication, medicationClass, medicationIngredient, precaution, therapeuticClass } from "../db/schema.js";
+import { activeIngredient, adverseEffect, contraindication, drugInformationEvidence, drugInformationReview, drugInformationSource, drugInteraction, medication, medicationClass, medicationIngredient, precaution, therapeuticClass, doctor, drugInformationRevision, etablissement, user } from "../db/schema.js";
 import { requireAuthentication, requireRole } from "../middleware/authentication.js";
 import { validate } from "../utils/schema-validator.js";
 import { normalizeText } from "../utils/text.js";
 import { checkPrescriptionSafety } from "../services/drug-safety.js";
-import { checkInteractionsSchema, createIngredientSchema, createInteractionSchema, createMedicationSchema, createSourceSchema, createTherapeuticClassSchema, medicationIdSchema, medicationListSchema, updateIngredientSchema, reviewInteractionSchema } from "../zod-schema/medications.js";
+import { checkInteractionsSchema, createIngredientSchema, createInteractionSchema, criteriaSchema, importInteractionsSchema, knowledgeEntityParams, referentBody, updateInteractionSchema, createMedicationSchema, createSourceSchema, createTherapeuticClassSchema, medicationIdSchema, medicationListSchema, updateIngredientSchema, reviewInteractionSchema } from "../zod-schema/medications.js";
 
 const router = Router();
 // Le catalogue est partagé entre établissements : les médecins le consultent pour prescrire et l'alimentent.
@@ -159,36 +162,218 @@ router.patch("/active-ingredients/:id", ...catalogWrite, validate({ params: medi
   if (!item) return res.status(404).json({ success: false, message: "Substance introuvable." });
   return res.json({ success: true, item });
 });
+/* ---------- Base documentaire des interactions (P4) ---------- */
+
+const reviewer = alias(user, "reviewer_user");
+const editor = alias(user, "editor_user");
+const ingredientB = alias(activeIngredient, "ingredient_b");
+
+/** Superadmin, ou médecin actif désigné référent pharmacovigilance. */
+const loadKnowledgeActor = async (sessionUser: { id: string; role?: string | null }): Promise<KnowledgeActor> => {
+  const isSuperadmin = String(sessionUser.role ?? "").split(",").map((role) => role.trim()).includes("superadmin");
+  const [profile] = await db.select({ drugReferent: doctor.drugReferent, status: doctor.status }).from(doctor).where(eq(doctor.userId, sessionUser.id)).limit(1);
+  return { userId: sessionUser.id, isSuperadmin, isReferent: Boolean(profile?.drugReferent && profile.status === "active") };
+};
+const forbidden = { success: false, message: "Seuls le superadmin et les référents pharmacovigilance alimentent la base documentaire." };
+/** Toute évolution de la base relance l'analyse des patients : prises déclarées ET traitements en cours. */
+const reanalyze = () => { void reevaluateAllIntakeAlerts().catch((error) => console.error("Réanalyse des interactions impossible.", error)); };
+const sourceExists = async (sourceId: string) => Boolean((await db.select({ id: drugInformationSource.id }).from(drugInformationSource).where(eq(drugInformationSource.id, sourceId)).limit(1))[0]);
+/** Catalogue de démonstration présent (données fictives du script seed-medication-demo). */
+const demoCatalogPresent = async () => Boolean((await db.select({ id: medication.id }).from(medication).where(sql`${medication.externalCode} LIKE 'DEMO-ONLY-%'`).limit(1))[0]);
+
+router.get("/drug-knowledge/status", ...read, async (_req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
+  res.json({ success: true, demoCatalog: await demoCatalogPresent(), canEdit: canEditKnowledge(actor), isSuperadmin: actor.isSuperadmin, userId: actor.userId });
+});
+
 router.get("/drug-interactions", ...read, async (_req, res) => {
-  const items = await db.select({ interaction: drugInteraction, sourceName: drugInformationSource.name, sourcePublisher: drugInformationSource.publisher, sourceReference: drugInformationSource.reference, ingredientA: sql<string>`a.normalized_name`, ingredientB: sql<string>`b.normalized_name` }).from(drugInteraction).innerJoin(drugInformationSource, eq(drugInteraction.sourceId, drugInformationSource.id)).innerJoin(sql`active_ingredient a`, sql`a.id = ${drugInteraction.ingredientAId}`).innerJoin(sql`active_ingredient b`, sql`b.id = ${drugInteraction.ingredientBId}`).orderBy(asc(drugInteraction.severity));
+  const items = await db.select({
+    interaction: drugInteraction, sourceName: drugInformationSource.name, sourcePublisher: drugInformationSource.publisher, sourceReference: drugInformationSource.reference,
+    ingredientA: activeIngredient.normalizedName, ingredientB: ingredientB.normalizedName, classB: therapeuticClass.name,
+    createdByName: user.name, updatedByName: editor.name,
+  }).from(drugInteraction).innerJoin(drugInformationSource, eq(drugInteraction.sourceId, drugInformationSource.id))
+    .innerJoin(activeIngredient, eq(activeIngredient.id, drugInteraction.ingredientAId))
+    .leftJoin(ingredientB, eq(ingredientB.id, drugInteraction.ingredientBId))
+    .leftJoin(therapeuticClass, eq(therapeuticClass.id, drugInteraction.classBId))
+    .leftJoin(user, eq(user.id, drugInteraction.createdByUserId))
+    .leftJoin(editor, eq(editor.id, drugInteraction.updatedByUserId))
+    .orderBy(asc(drugInteraction.severity));
   res.json({ success: true, items });
 });
-router.post("/drug-interactions", ...write, validate({ body: createInteractionSchema }), async (req, res) => {
+
+router.post("/drug-interactions", ...catalogWrite, validate({ body: createInteractionSchema }), async (req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
+  if (!canEditKnowledge(actor)) return res.status(403).json(forbidden);
   const data = req.body as Infer<typeof createInteractionSchema>;
-  const [source] = await db.select({ id: drugInformationSource.id }).from(drugInformationSource).where(eq(drugInformationSource.id, data.sourceId));
-  if (!source) return res.status(400).json({ success: false, message: "La source documentaire indiquée n'existe pas." });
-  const [a, b] = data.ingredientAId < data.ingredientBId ? [data.ingredientAId, data.ingredientBId] : [data.ingredientBId, data.ingredientAId];
+  if (!(await sourceExists(data.sourceId))) return res.status(400).json({ success: false, message: "La source documentaire indiquée n'existe pas." });
+  // Paire substance × substance rangée dans l'ordre ; substance × classe telle quelle.
+  const [a, b] = data.ingredientBId ? (data.ingredientAId < data.ingredientBId ? [data.ingredientAId, data.ingredientBId] : [data.ingredientBId, data.ingredientAId]) : [data.ingredientAId, null];
   try {
-    const [item] = await db.insert(drugInteraction).values({ id: randomUUID(), ingredientAId: a, ingredientBId: b, interactionType: data.interactionType, severity: data.severity, description: data.description, mechanism: data.mechanism || null, clinicalConsequence: data.clinicalConsequence || null, recommendation: data.recommendation || null, conditions: data.conditions || null, sourceId: data.sourceId, sourcePublishedAt: data.sourcePublishedAt || null, lastVerifiedAt: data.lastVerifiedAt ? new Date(data.lastVerifiedAt) : null, status: "PENDING_REVIEW" }).returning();
-    // Analyse permanente : une interaction nouvelle peut concerner ce que des patients déclarent déjà prendre en plus.
-    void reevaluateAllIntakeAlerts().catch((error) => console.error("Réanalyse des prises déclarées impossible.", error));
-    return res.status(201).json({ success: true, item });
-  } catch (error) { if ((error as { code?: string }).code === "23505") return res.status(409).json({ success: false, message: "Cette paire de substances possède déjà une interaction documentée." }); throw error; }
+    const [item] = await db.insert(drugInteraction).values({
+      id: randomUUID(), ingredientAId: a!, ingredientBId: b, classBId: data.classBId ?? null, interactionType: data.interactionType, severity: data.severity, description: data.description,
+      mechanism: data.mechanism || null, clinicalConsequence: data.clinicalConsequence || null, recommendation: data.recommendation || null, conditions: data.conditions || null,
+      sourceId: data.sourceId, sourcePublishedAt: data.sourcePublishedAt || null, status: "PENDING_REVIEW", createdByUserId: actor.userId,
+    }).returning();
+    reanalyze();
+    return res.status(201).json({ success: true, item, message: "Interaction enregistrée « à vérifier » : une autre personne doit la valider." });
+  } catch (error) {
+    if ((error as { code?: string; cause?: { code?: string } }).code === "23505" || (error as { cause?: { code?: string } }).cause?.code === "23505") return res.status(409).json({ success: false, message: "Cette paire possède déjà une interaction documentée : corrigez-la plutôt." });
+    throw error;
+  }
 });
-router.patch("/drug-interactions/:id/review", ...write, validate({ params: medicationIdSchema, body: reviewInteractionSchema }), async (req, res) => {
+
+const INTERACTION_FIELDS = ["interactionType", "severity", "description", "mechanism", "clinicalConsequence", "recommendation", "conditions", "sourceId", "sourcePublishedAt"] as const;
+
+/** Correction du contenu : historique (anciennes/nouvelles valeurs, motif), retour « à vérifier », nouvelle validation par une autre personne. */
+router.put("/drug-interactions/:id", ...catalogWrite, validate({ params: medicationIdSchema, body: updateInteractionSchema }), async (req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
+  if (!canEditKnowledge(actor)) return res.status(403).json(forbidden);
+  const { reason, ...data } = req.body as Infer<typeof updateInteractionSchema>;
+  const id = String(req.params.id);
+  const [current] = await db.select().from(drugInteraction).where(eq(drugInteraction.id, id)).limit(1);
+  if (!current) return res.status(404).json({ success: false, message: "Interaction introuvable." });
+  if (!(await sourceExists(data.sourceId))) return res.status(400).json({ success: false, message: "La source documentaire indiquée n'existe pas." });
+  const next = { ...data, mechanism: data.mechanism || null, clinicalConsequence: data.clinicalConsequence || null, recommendation: data.recommendation || null, conditions: data.conditions || null, sourcePublishedAt: data.sourcePublishedAt || null };
+  const changed = INTERACTION_FIELDS.filter((field) => (current[field] ?? null) !== (next[field] ?? null));
+  if (!changed.length) return res.status(400).json({ success: false, code: "NO_CHANGE", message: "Aucune modification." });
+  const pick = (source: Record<string, unknown>) => Object.fromEntries(changed.map((field) => [field, source[field] ?? null]));
+  await db.batch([
+    db.insert(drugInformationRevision).values({ id: randomUUID(), entityType: "DRUG_INTERACTION", entityId: id, changedFields: changed, previousValues: pick(current), newValues: pick(next), reason, actorUserId: actor.userId }),
+    db.insert(drugInformationReview).values({ id: randomUUID(), entityType: "DRUG_INTERACTION", entityId: id, previousStatus: current.status, newStatus: "PENDING_REVIEW", reviewerUserId: actor.userId, note: `Correction : ${reason}` }),
+    db.update(drugInteraction).set({ ...next, status: "PENDING_REVIEW", updatedByUserId: actor.userId, updatedAt: new Date() }).where(eq(drugInteraction.id, id)),
+  ]);
+  reanalyze();
+  return res.json({ success: true, message: "Interaction corrigée : elle repasse « à vérifier » et doit être validée par une autre personne.", changedFields: changed });
+});
+
+router.get("/drug-interactions/:id/history", ...read, validate({ params: medicationIdSchema }), async (req, res) => {
+  const id = String(req.params.id);
+  const [revisions, reviews] = await Promise.all([
+    db.select({ revision: drugInformationRevision, actorName: user.name }).from(drugInformationRevision).innerJoin(user, eq(user.id, drugInformationRevision.actorUserId))
+      .where(and(eq(drugInformationRevision.entityType, "DRUG_INTERACTION"), eq(drugInformationRevision.entityId, id))).orderBy(desc(drugInformationRevision.createdAt)),
+    db.select({ review: drugInformationReview, reviewerName: reviewer.name }).from(drugInformationReview).innerJoin(reviewer, eq(reviewer.id, drugInformationReview.reviewerUserId))
+      .where(and(eq(drugInformationReview.entityType, "DRUG_INTERACTION"), eq(drugInformationReview.entityId, id))).orderBy(desc(drugInformationReview.createdAt)),
+  ]);
+  res.json({ success: true, revisions: revisions.map(({ revision, actorName }) => ({ ...revision, actorName })), reviews: reviews.map(({ review, reviewerName }) => ({ ...review, reviewerName })) });
+});
+
+router.patch("/drug-interactions/:id/review", ...catalogWrite, validate({ params: medicationIdSchema, body: reviewInteractionSchema }), async (req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
   const data = req.body as Infer<typeof reviewInteractionSchema>;
   const id = String(req.params.id);
-  const [current] = await db.select({ status: drugInteraction.status }).from(drugInteraction).where(eq(drugInteraction.id, id));
+  const [current] = await db.select({ status: drugInteraction.status, createdByUserId: drugInteraction.createdByUserId, updatedByUserId: drugInteraction.updatedByUserId }).from(drugInteraction).where(eq(drugInteraction.id, id));
   if (!current) return res.status(404).json({ success: false, message: "Interaction introuvable." });
+  const refusal = reviewRefusal(actor, current, data.status);
+  if (refusal) return res.status(403).json({ success: false, message: refusal });
   if (current.status === data.status) return res.json({ success: true, message: "Statut inchangé." });
   await db.batch([
     db.update(drugInteraction).set({ status: data.status, lastVerifiedAt: new Date(), updatedAt: new Date() }).where(eq(drugInteraction.id, id)),
-    db.insert(drugInformationReview).values({ id: randomUUID(), entityType: "DRUG_INTERACTION", entityId: id, previousStatus: current.status, newStatus: data.status, reviewerUserId: res.locals.user!.id, note: data.note || null }),
+    db.insert(drugInformationReview).values({ id: randomUUID(), entityType: "DRUG_INTERACTION", entityId: id, previousStatus: current.status, newStatus: data.status, reviewerUserId: actor.userId, note: data.note || null }),
   ]);
-  // Une interaction rejetée sort des analyses ; remise en vigueur, elle y revient : les alertes des patients sont recalculées.
-  void reevaluateAllIntakeAlerts().catch((error) => console.error("Réanalyse des prises déclarées impossible.", error));
+  // Une interaction rejetée sort des analyses ; validée ou remise en vigueur, elle y revient : les alertes des patients sont recalculées.
+  reanalyze();
   return res.json({ success: true, message: data.status === "VALIDATED" ? "Interaction validée." : data.status === "REJECTED" ? "Interaction rejetée : elle n'est plus utilisée dans les analyses." : "Interaction remise à vérifier." });
 });
+
+/** Import CSV (tout ou rien) : vérification d'abord (`dryRun`), puis enregistrement « à vérifier » avec la source indiquée. */
+router.post("/drug-interactions/import", ...catalogWrite, validate({ body: importInteractionsSchema }), async (req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
+  if (!canEditKnowledge(actor)) return res.status(403).json(forbidden);
+  const { sourceId, csv, dryRun } = req.body as Infer<typeof importInteractionsSchema>;
+  if (!(await sourceExists(sourceId))) return res.status(400).json({ success: false, message: "Choisissez d'abord la source documentaire dont proviennent ces interactions." });
+  const [ingredients, classes, existing] = await Promise.all([
+    db.select({ id: activeIngredient.id, name: activeIngredient.normalizedName, synonyms: activeIngredient.synonyms }).from(activeIngredient),
+    db.select({ id: therapeuticClass.id, code: therapeuticClass.code, name: therapeuticClass.name }).from(therapeuticClass),
+    db.select({ a: drugInteraction.ingredientAId, b: drugInteraction.ingredientBId, c: drugInteraction.classBId }).from(drugInteraction),
+  ]);
+  const substances = new Map<string, string>();
+  for (const item of ingredients) for (const name of [item.name, ...item.synonyms]) substances.set(normalize(name), item.id);
+  const classMap = new Map<string, string>();
+  for (const item of classes) { classMap.set(normalize(item.name), item.id); if (item.code) classMap.set(normalize(item.code), item.id); }
+  const result = mapImportRows(parseCsv(csv), { substances, classes: classMap, existing: new Set(existing.map((row) => importPairKey(row.a, row.b, row.c))) });
+  const summary = { valid: result.valid.length, errors: result.errors, duplicates: result.duplicates };
+  if (dryRun || result.errors.length || !result.valid.length) {
+    return res.status(result.errors.length ? 422 : 200).json({ success: !result.errors.length, dryRun: true, ...summary, message: result.errors.length ? "Le fichier contient des erreurs : rien n'a été enregistré." : `${result.valid.length} interaction(s) prête(s) à importer${result.duplicates.length ? `, ${result.duplicates.length} déjà présente(s) ignorée(s)` : ""}.` });
+  }
+  await db.insert(drugInteraction).values(result.valid.map((row) => ({
+    id: randomUUID(), ingredientAId: row.ingredientBId && row.ingredientBId < row.ingredientAId ? row.ingredientBId : row.ingredientAId,
+    ingredientBId: row.ingredientBId && row.ingredientBId < row.ingredientAId ? row.ingredientAId : row.ingredientBId, classBId: row.classBId,
+    interactionType: row.interactionType, severity: row.severity, description: row.description, mechanism: row.mechanism, clinicalConsequence: row.clinicalConsequence,
+    recommendation: row.recommendation, conditions: row.conditions, sourceId, status: "PENDING_REVIEW", createdByUserId: actor.userId,
+  }))).onConflictDoNothing();
+  reanalyze();
+  return res.status(201).json({ success: true, dryRun: false, ...summary, message: `${result.valid.length} interaction(s) importée(s) « à vérifier » : une autre personne doit les valider.` });
+});
+
+/* ---------- Contre-indications et précautions : critères et relecture (P4) ---------- */
+
+router.get("/drug-knowledge/conditions", ...read, async (_req, res) => {
+  const [contraindications, precautions] = await Promise.all([
+    db.select({ item: contraindication, medicationName: medication.brandName, ingredientName: activeIngredient.normalizedName, sourceName: drugInformationSource.name })
+      .from(contraindication).leftJoin(medication, eq(medication.id, contraindication.medicationId)).leftJoin(activeIngredient, eq(activeIngredient.id, contraindication.ingredientId))
+      .innerJoin(drugInformationSource, eq(drugInformationSource.id, contraindication.sourceId)),
+    db.select({ item: precaution, medicationName: medication.brandName, ingredientName: activeIngredient.normalizedName, sourceName: drugInformationSource.name })
+      .from(precaution).leftJoin(medication, eq(medication.id, precaution.medicationId)).leftJoin(activeIngredient, eq(activeIngredient.id, precaution.ingredientId))
+      .innerJoin(drugInformationSource, eq(drugInformationSource.id, precaution.sourceId)),
+  ]);
+  const flat = (rows: typeof contraindications) => rows.map(({ item, ...rest }) => ({ ...item, ...rest }));
+  res.json({ success: true, contraindications: flat(contraindications), precautions: flat(precautions as typeof contraindications) });
+});
+
+/** Critères structurés d'une contre-indication (âge, sexe, tuberculose active) : modification tracée, retour « à vérifier ». */
+router.patch("/drug-knowledge/contraindications/:id/criteria", ...catalogWrite, validate({ params: medicationIdSchema, body: criteriaSchema }), async (req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
+  if (!canEditKnowledge(actor)) return res.status(403).json(forbidden);
+  const { criteria, reason } = req.body as Infer<typeof criteriaSchema>;
+  const id = String(req.params.id);
+  const [current] = await db.select({ criteria: contraindication.criteria, status: contraindication.status }).from(contraindication).where(eq(contraindication.id, id)).limit(1);
+  if (!current) return res.status(404).json({ success: false, message: "Contre-indication introuvable." });
+  const cleaned = criteria && Object.keys(criteria).length ? criteria : null;
+  await db.batch([
+    db.insert(drugInformationRevision).values({ id: randomUUID(), entityType: "CONTRAINDICATION", entityId: id, changedFields: ["criteria"], previousValues: { criteria: current.criteria ?? null }, newValues: { criteria: cleaned }, reason, actorUserId: actor.userId }),
+    db.insert(drugInformationReview).values({ id: randomUUID(), entityType: "CONTRAINDICATION", entityId: id, previousStatus: current.status, newStatus: "PENDING_REVIEW", reviewerUserId: actor.userId, note: `Critères : ${reason}` }),
+    db.update(contraindication).set({ criteria: cleaned, status: "PENDING_REVIEW" }).where(eq(contraindication.id, id)),
+  ]);
+  return res.json({ success: true, message: "Critères enregistrés : la contre-indication repasse « à vérifier »." });
+});
+
+/** Relecture d'une contre-indication ou d'une précaution. L'auteur des derniers critères ne peut pas les valider. */
+router.patch("/drug-knowledge/:entity/:id/review", ...catalogWrite, validate({ params: knowledgeEntityParams, body: reviewInteractionSchema }), async (req, res) => {
+  const actor = await loadKnowledgeActor(res.locals.user!);
+  const data = req.body as Infer<typeof reviewInteractionSchema>;
+  const id = String(req.params.id);
+  const table = req.params.entity === "contraindications" ? contraindication : precaution;
+  const entityType = req.params.entity === "contraindications" ? "CONTRAINDICATION" : "PRECAUTION";
+  const [current] = await db.select({ status: table.status }).from(table).where(eq(table.id, id)).limit(1);
+  if (!current) return res.status(404).json({ success: false, message: "Entrée introuvable." });
+  const [lastEdit] = await db.select({ actorUserId: drugInformationRevision.actorUserId }).from(drugInformationRevision)
+    .where(and(eq(drugInformationRevision.entityType, entityType), eq(drugInformationRevision.entityId, id))).orderBy(desc(drugInformationRevision.createdAt)).limit(1);
+  const refusal = reviewRefusal(actor, { createdByUserId: null, updatedByUserId: lastEdit?.actorUserId ?? null }, data.status);
+  if (refusal) return res.status(403).json({ success: false, message: refusal });
+  if (current.status === data.status) return res.json({ success: true, message: "Statut inchangé." });
+  await db.batch([
+    db.update(table).set({ status: data.status, lastVerifiedAt: new Date() }).where(eq(table.id, id)),
+    db.insert(drugInformationReview).values({ id: randomUUID(), entityType, entityId: id, previousStatus: current.status, newStatus: data.status, reviewerUserId: actor.userId, note: data.note || null }),
+  ]);
+  return res.json({ success: true, message: data.status === "VALIDATED" ? "Entrée validée." : data.status === "REJECTED" ? "Entrée rejetée : elle n'est plus utilisée." : "Entrée remise à vérifier." });
+});
+
+/* ---------- Référents pharmacovigilance (désignés par le superadmin) ---------- */
+
+router.get("/drug-referents", requireAuthentication, requireRole("superadmin"), async (_req, res) => {
+  const rows = await db.select({ doctorId: doctor.id, name: user.name, email: user.email, specialty: doctor.specialty, referent: doctor.drugReferent, etablissement: etablissement.name })
+    .from(doctor).innerJoin(user, eq(user.id, doctor.userId)).innerJoin(etablissement, eq(etablissement.id, doctor.etablissementId))
+    .where(eq(doctor.status, "active")).orderBy(asc(user.name));
+  res.json({ success: true, doctors: rows });
+});
+router.put("/drug-referents/:id", requireAuthentication, requireRole("superadmin"), validate({ params: medicationIdSchema, body: referentBody }), async (req, res) => {
+  const { referent } = req.body as Infer<typeof referentBody>;
+  const [updated] = await db.update(doctor).set({ drugReferent: referent }).where(eq(doctor.id, String(req.params.id))).returning({ id: doctor.id });
+  if (!updated) return res.status(404).json({ success: false, message: "Médecin introuvable." });
+  await recordAudit({ actorUserId: res.locals.user!.id, actorRole: res.locals.user!.role ?? null, action: referent ? "GRANT" : "REVOKE", entityType: "DRUG_REFERENT", entityId: updated.id });
+  return res.json({ success: true, message: referent ? "Médecin désigné référent pharmacovigilance." : "Désignation retirée." });
+});
+
 // Vérification hors patient (catalogue) : même moteur que le contrôle à la prescription, sans allergies ni traitements en cours.
 router.post("/drug-safety/check-interactions", ...read, validate({ body: checkInteractionsSchema }), async (req, res) => {
   const { medicationIds } = req.body as Infer<typeof checkInteractionsSchema>;
