@@ -91,6 +91,12 @@ export interface Dashboard {
   patients: DashboardPatient[]
   alerts: Alert[]
   sideEffects: SideEffectReport[]
+  /** Patients sortis du suivi (transfert, arrêt, décès) : exclus des indicateurs, seulement comptés. */
+  outOfCare?: number
+  /** Brouillons d'ordonnance à valider. */
+  drafts?: { id: string; patientId: string; patientName: string; createdAt: string; renewedFromId: string | null }[]
+  /** Suggestions « perdu de vue » (OMS : > 28 jours après un rendez-vous manqué, sans contact). */
+  ltfu?: { patientId: string; patientName: string; missedAt: string; days: number }[]
 }
 
 /** Libellés des motifs de non-prise (codes stables du cahier v1.1). */

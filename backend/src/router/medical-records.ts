@@ -1,10 +1,10 @@
 import { Router } from "express";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql, inArray, isNotNull } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { infer as Infer } from "zod";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { consultation, doctor, hivClinicalStage, hivDiagnosis, hivDiagnosticTest, medicalHistory, medicalRecord, medicalRecordRevision, opportunisticInfection, patient, patientCareStatusEvent, patientAllergy, patientDiagnosis, user, vitalSign } from "../db/schema.js";
+import { appointment, consultation, doctor, hivClinicalStage, hivDiagnosis, hivDiagnosticTest, hivLabResult, medicalHistory, medicalRecord, medicalRecordRevision, opportunisticInfection, patient, patientAllergy, patientCareStatusEvent, patientDiagnosis, prescription, user, vitalSign } from "../db/schema.js";
 import type { BatchItem } from "drizzle-orm/batch";
 import { auditStatement } from "../services/audit.js";
 import { diffEntry, toColumnValues } from "../services/record-revision.rules.js";
@@ -191,7 +191,7 @@ router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("
   try {
     const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
-    const [histories, consultations, diagnoses, measurements, hivDiagnoses, hivTests, hivStages, infections, statusEvents] = await Promise.all([
+    const [histories, consultations, diagnoses, measurements, hivDiagnoses, hivTests, hivStages, infections, statusEvents, prescriptions, labs, appointments] = await Promise.all([
       db.select().from(medicalHistory).where(recordScope(medicalHistory, access.patientId, access.etablissementFilter)),
       db.select().from(consultation).where(recordScope(consultation, access.patientId, access.etablissementFilter)),
       db.select().from(patientDiagnosis).where(recordScope(patientDiagnosis, access.patientId, access.etablissementFilter)),
@@ -201,6 +201,13 @@ router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("
       db.select().from(hivClinicalStage).where(and(recordScope(hivClinicalStage, access.patientId, access.etablissementFilter), isNull(hivClinicalStage.retractedAt))),
       db.select().from(opportunisticInfection).where(and(recordScope(opportunisticInfection, access.patientId, access.etablissementFilter), isNull(opportunisticInfection.retractedAt))),
       db.select().from(patientCareStatusEvent).where(recordScope(patientCareStatusEvent, access.patientId, access.etablissementFilter)),
+      // Ordonnances validées (les brouillons ne sont pas des événements de soin), biologie VIH non retirée, rendez-vous clôturés.
+      db.select({ id: prescription.id, number: prescription.number, validatedAt: prescription.validatedAt, status: prescription.status, updatedAt: prescription.updatedAt }).from(prescription)
+        .where(and(recordScope(prescription, access.patientId, access.etablissementFilter), isNotNull(prescription.validatedAt))),
+      db.select({ id: hivLabResult.id, type: hivLabResult.type, value: hivLabResult.value, belowDetection: hivLabResult.belowDetection, sampledOn: hivLabResult.sampledOn }).from(hivLabResult)
+        .where(and(recordScope(hivLabResult, access.patientId, access.etablissementFilter), isNull(hivLabResult.retractedAt))),
+      db.select({ id: appointment.id, type: appointment.type, scheduledAt: appointment.scheduledAt, status: appointment.status }).from(appointment)
+        .where(and(recordScope(appointment, access.patientId, access.etablissementFilter), inArray(appointment.status, ["COMPLETED", "MISSED"]))),
     ]);
     const events = [
       ...histories.map((item) => ({ id: item.id, type: "MEDICAL_HISTORY", date: item.createdAt, title: item.description, status: item.status })),
@@ -216,6 +223,12 @@ router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("
         { id: item.id, type: "OPPORTUNISTIC_INFECTION", date: item.diagnosedOn, title: item.otherName ?? item.condition, status: item.certainty },
         ...(item.endedOn ? [{ id: `${item.id}-ended`, type: "OPPORTUNISTIC_INFECTION", date: item.endedOn, title: item.otherName ?? item.condition, status: item.status }] : []),
       ]),
+      ...prescriptions.flatMap((item) => [
+        { id: item.id, type: "PRESCRIPTION", date: item.validatedAt!, title: `Ordonnance ${item.number ?? ""}`.trim(), status: "VALIDATED" },
+        ...(item.status === "COMPLETED" || item.status === "CANCELLED" ? [{ id: `${item.id}-end`, type: "PRESCRIPTION", date: item.updatedAt, title: `Ordonnance ${item.number ?? ""}`.trim(), status: item.status }] : []),
+      ]),
+      ...labs.map((item) => ({ id: item.id, type: "HIV_LAB", date: item.sampledOn, title: item.type === "VIRAL_LOAD" ? `Charge virale : ${item.belowDetection ? "indétectable" : `${item.value} copies/mL`}` : `CD4 : ${item.value} /µL`, status: "RECORDED" })),
+      ...appointments.map((item) => ({ id: item.id, type: "APPOINTMENT", date: item.scheduledAt, title: item.type, status: item.status })),
       ...statusEvents.map((item) => ({ id: item.id, type: "CARE_STATUS", date: item.effectiveOn, title: item.status, status: item.correction ? "CORRECTION" : "RECORDED" })),
       ...measurements.map((item) => ({ id: item.id, type: "VITAL_SIGN", date: item.measuredAt, title: `${item.measurementType}: ${item.value} ${item.unit}`, status: "RECORDED" })),
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());

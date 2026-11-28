@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db/index.js";
 import { alert, alertEvent, patient, scheduledDose } from "../db/schema.js";
+import { leavesCare } from "./care-status.rules.js";
 import { failureStreak, planAlerts, summarize, type ActiveAlert, type DoseFact, type RuleAlertType } from "./adherence.rules.js";
 
 /**
@@ -23,9 +24,10 @@ export const loadDoseFacts = async (patientId: string, days: number, now = new D
 const RULE_TYPES: RuleAlertType[] = ["CONSECUTIVE_MISSED", "LOW_ADHERENCE"];
 
 export const evaluatePatientAlerts = async (patientId: string, now = new Date()) => {
-  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, patientId)).limit(1);
+  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt, careStatus: patient.careStatus }).from(patient).where(eq(patient.id, patientId)).limit(1);
   // Compte supprimé (anonymisé) : plus aucune alerte n'est créée.
-  if (!profile?.etablissementId || profile.anonymizedAt) return { created: 0, escalated: 0, resolved: 0 };
+  // Patient sorti du suivi (transfert, arrêt, décès) : plus aucune alerte, ses alertes ouvertes ont été clôturées au changement de statut.
+  if (!profile?.etablissementId || profile.anonymizedAt || leavesCare(profile.careStatus)) return { created: 0, escalated: 0, resolved: 0 };
 
   // La série se lit sur 30 jours ; l'observance sur 7 jours.
   const facts = await loadDoseFacts(patientId, 30, now);

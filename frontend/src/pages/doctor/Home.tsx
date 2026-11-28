@@ -1,5 +1,5 @@
 import { Link } from "react-router"
-import { Activity, BellRing, CalendarClock, ClipboardList, Microscope, Pill, ShieldCheck, UsersRound, Waypoints } from "lucide-react"
+import { Activity, BellRing, CalendarClock, ClipboardList, FilePenLine, Microscope, Pill, ShieldCheck, UserX, UsersRound, Waypoints } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -33,12 +33,23 @@ export default function DoctorHome() {
       : query.isError || !data ? <Card><CardContent className="p-8 text-center text-sm text-destructive">Impossible de charger le tableau de bord.</CardContent></Card>
         : <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-            <Kpi icon={<UsersRound className="size-5" />} label="Patients suivis" value={String(data.kpis.patients)} hint={`${data.kpis.treated} avec un traitement en cours`} />
+            <Kpi icon={<UsersRound className="size-5" />} label="Patients suivis" value={String(data.kpis.patients)} hint={`${data.kpis.treated} avec un traitement en cours${data.outOfCare ? ` · ${data.outOfCare} sorti${data.outOfCare > 1 ? "s" : ""} du suivi (non compté${data.outOfCare > 1 ? "s" : ""})` : ""}`} />
             <Kpi icon={<Activity className="size-5" />} label="Observance moyenne (7 j)" value={percent(data.kpis.adherence7)} hint="Prises effectuées / prises prévues" tone={data.kpis.adherence7 === null ? "neutral" : data.kpis.adherence7 >= 0.8 ? "good" : data.kpis.adherence7 >= 0.5 ? "warn" : "bad"} />
             <Kpi icon={<BellRing className="size-5" />} label="Alertes actives" value={String(data.kpis.activeAlerts)} hint={data.kpis.highAlerts ? `dont ${data.kpis.highAlerts} grave${data.kpis.highAlerts > 1 ? "s" : ""}` : "Aucune alerte grave"} tone={data.kpis.highAlerts ? "bad" : data.kpis.activeAlerts ? "warn" : "good"} />
             <Kpi icon={<Pill className="size-5" />} label="Effets indésirables à examiner" value={String(data.kpis.newSideEffects)} hint="Déclarés par vos patients" tone={data.kpis.newSideEffects ? "warn" : "good"} />
             {data.kpis.appointments && <Link to="/medecin/rendez-vous" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Kpi icon={<CalendarClock className="size-5" />} label="Rendez-vous (7 j)" value={String(data.kpis.appointments.upcoming7)} hint={data.kpis.appointments.toClose || data.kpis.appointments.missed30 ? `${data.kpis.appointments.toClose} à clôturer · ${data.kpis.appointments.missed30} manqué${data.kpis.appointments.missed30 > 1 ? "s" : ""} (30 j)` : "Aucun à clôturer ni manqué"} tone={data.kpis.appointments.toClose || data.kpis.appointments.missed30 ? "warn" : "good"} /></Link>}
           </section>
+
+          {((data.drafts?.length ?? 0) > 0 || (data.ltfu?.length ?? 0) > 0) && <section className="grid gap-5 xl:grid-cols-2">
+            {(data.drafts?.length ?? 0) > 0 && <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FilePenLine className="size-4" />Ordonnances à valider ({data.drafts!.length})</CardTitle><CardDescription>Brouillons non visibles du patient : aucune prise n’est planifiée avant validation.</CardDescription></CardHeader>
+              <CardContent className="space-y-2">{data.drafts!.map((draft) => <Link key={draft.id} to={`/medecin/patients/${draft.patientId}/dossier?section=treatments`} className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm transition-colors hover:bg-muted/50"><span className="font-medium">{draft.patientName}</span><span className="text-xs text-muted-foreground">{draft.renewedFromId ? "Renouvellement · " : ""}{relative(draft.createdAt)}</span></Link>)}</CardContent>
+            </Card>}
+            {(data.ltfu?.length ?? 0) > 0 && <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><UserX className="size-4" />Perdus de vue possibles ({data.ltfu!.length})</CardTitle><CardDescription>Rendez-vous manqué depuis plus de 28 jours, sans contact (définition OMS). Le statut n’est jamais changé automatiquement.</CardDescription></CardHeader>
+              <CardContent className="space-y-2">{data.ltfu!.map((item) => <Link key={item.patientId} to={`/medecin/patients/${item.patientId}/dossier`} className="flex items-center justify-between gap-2 rounded-xl border p-3 text-sm transition-colors hover:bg-muted/50"><span className="font-medium">{item.patientName}</span><Badge variant="outline" className="border-amber-300 text-amber-800 dark:text-amber-200">{item.days} jours</Badge></Link>)}</CardContent>
+            </Card>}
+          </section>}
 
           <section className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
             <Card>

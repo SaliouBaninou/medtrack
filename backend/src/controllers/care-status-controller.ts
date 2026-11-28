@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, ne } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db/index.js";
-import { appointment, patient, patientCareStatusEvent, prescription, session, user } from "../db/schema.js";
+import { alert, alertEvent, appointment, patient, patientCareStatusEvent, prescription, session, user } from "../db/schema.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { auditPatientRead, auditStatement } from "../services/audit.js";
 import { FILE_NUMBER_PATTERN, leavesCare, normalizeFileNumber, validateStatusChange } from "../services/care-status.rules.js";
@@ -70,6 +70,13 @@ export const setCareStatus = async (req: Request<{ patientId: string }, {}, Care
       auditStatement({ actorUserId: actor, actorRole: res.locals.user!.role ?? null, patientId: access.patientId, etablissementId: access.etablissementId, action: body.correction ? "CORRECT" : "UPDATE", entityType: "CARE_STATUS", entityId: access.patientId, metadata: { from: target.careStatus, to: body.status, effectiveOn: body.effectiveOn } }),
     ];
     if (leavesCare(body.status)) {
+      // Les alertes encore ouvertes n'appellent plus d'action : clôturées avec une note, elles restent dans l'historique.
+      const openAlerts = await db.select({ id: alert.id }).from(alert).where(and(eq(alert.patientId, access.patientId), ne(alert.status, "RESOLVED")));
+      if (openAlerts.length) {
+        const note = `Patient sorti du suivi (${STATUS_LABELS[body.status]}).`;
+        statements.push(db.update(alert).set({ status: "RESOLVED", resolvedAt: now, resolvedByUserId: actor, resolutionNote: note, updatedAt: now }).where(and(inArray(alert.id, openAlerts.map((row) => row.id)), ne(alert.status, "RESOLVED"))));
+        statements.push(db.insert(alertEvent).values(openAlerts.map((row) => ({ alertId: row.id, action: "AUTO_RESOLVED", actorUserId: actor, note }))));
+      }
       statements.push(db.update(appointment).set({ status: "CANCELLED", statusNote: `Fin du suivi (${STATUS_LABELS[body.status]}).`, statusChangedAt: now, statusChangedByUserId: actor, updatedAt: now })
         .where(and(eq(appointment.patientId, access.patientId), eq(appointment.status, "SCHEDULED"), gt(appointment.scheduledAt, now))));
     }
@@ -88,7 +95,7 @@ export const setCareStatus = async (req: Request<{ patientId: string }, {}, Care
     for (const item of prescriptions) await syncPrescriptionDosesSafely(item.id);
 
     const effects = leavesCare(body.status)
-      ? ` Les prises et rendez-vous futurs sont arrêtés${body.status === "DECEASED" ? " et l'accès à l'application est suspendu" : ""}.`
+      ? ` Les prises et rendez-vous futurs sont arrêtés, les alertes ouvertes clôturées${body.status === "DECEASED" ? " et l'accès à l'application est suspendu" : ""}.`
       : leavesCare(target.careStatus) ? " Les prises des ordonnances actives sont de nouveau planifiées ; les rendez-vous annulés sont à replanifier." : "";
     return res.status(200).json({ success: true, message: `Statut mis à jour : ${STATUS_LABELS[body.status]}.${effects}` });
   } catch (error) {

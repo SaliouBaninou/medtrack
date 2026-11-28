@@ -1,14 +1,16 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { alert, alertEvent, appointment, patient } from "../db/schema.js";
+import { leavesCare } from "./care-status.rules.js";
 import { missedStreak, planMissedAppointmentAlert } from "./appointment.rules.js";
 
 export * from "./appointment.rules.js";
 
 /** Recalcule l'alerte « rendez-vous manqué » du patient après une clôture (honoré, manqué, ou correction). */
 export const evaluateAppointmentAlert = async (patientId: string, now = new Date()) => {
-  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, patientId)).limit(1);
-  if (!profile?.etablissementId || profile.anonymizedAt) return { action: "NONE" as const };
+  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt, careStatus: patient.careStatus }).from(patient).where(eq(patient.id, patientId)).limit(1);
+  // Patient sorti du suivi (transfert, arrêt, décès) : plus aucune alerte, ses alertes ouvertes ont été clôturées au changement de statut.
+  if (!profile?.etablissementId || profile.anonymizedAt || leavesCare(profile.careStatus)) return { action: "NONE" as const };
   const rows = await db.select({ status: appointment.status, scheduledAt: appointment.scheduledAt }).from(appointment)
     .where(and(eq(appointment.patientId, patientId), inArray(appointment.status, ["COMPLETED", "MISSED"])));
   const [active] = await db.select({ id: alert.id, severity: alert.severity, data: alert.data }).from(alert)

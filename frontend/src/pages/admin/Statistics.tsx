@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { authClient } from "@/lib/auth-client"
 import { PROVINCES, provinceLabels } from "@/lib/provinces"
-import { MIN_DENOMINATOR, pct, useStatistics, type IntakeCategory, type Indicators } from "@/hooks/use-statistics"
+import { MIN_DENOMINATOR, pct, useStatistics, type IntakeCategory, type Indicators, type Statistics as StatisticsData } from "@/hooks/use-statistics"
 
 const monthLabel = (month: string) => new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${month}-15T12:00:00Z`))
 const intakeLabels: Record<IntakeCategory, string> = { PLANT: "Plantes, tisanes", SELF_MEDICATION: "Automédication", SUPPLEMENT: "Compléments", ALCOHOL: "Alcool", OTHER: "Autre" }
@@ -56,6 +56,7 @@ export default function Statistics() {
       : query.isError || !data ? <Card><CardContent className="p-6 text-sm text-destructive">{query.error instanceof Error ? query.error.message : "Statistiques indisponibles."}</CardContent></Card>
         : <>
           <KpiGrid indicators={data.indicators} />
+          {data.retention && <RetentionCard retention={data.retention} />}
 
           <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
             <Card>
@@ -154,5 +155,22 @@ function ComparisonTable({ title, rows }: { title: string; rows: { key: string; 
         <TableCell className="pr-6">{s.activeAlerts ? <Badge variant="outline">{s.activeAlerts}</Badge> : <span className="text-muted-foreground">0</span>}</TableCell>
       </TableRow>)}</TableBody>
     </Table></div>
+  </Card>
+}
+
+const RETENTION_ROWS: [keyof Extract<NonNullable<StatisticsData["retention"]>, { published: true }>["counts"], string][] = [
+  ["ACTIVE", "Suivi actif"], ["LOST_TO_FOLLOW_UP", "Perdus de vue"], ["TRANSFERRED_OUT", "Transférés"], ["STOPPED", "Arrêt du suivi"], ["DECEASED", "Décès"],
+]
+
+/** Rétention en soins : où en sont les patients du périmètre. Les indicateurs ci-dessus ne portent que sur les patients suivis. */
+export function RetentionCard({ retention }: { retention: NonNullable<StatisticsData["retention"]> }) {
+  return <Card>
+    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><UsersRound className="size-4" />Rétention en soins</CardTitle><CardDescription>Statut de suivi des {retention.total} patients du périmètre. Les indicateurs d’observance et de virologie ne comptent que les patients suivis (actifs ou perdus de vue).</CardDescription></CardHeader>
+    <CardContent>{retention.published
+      ? <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Retenus en soins</p><p className="text-2xl font-bold">{pct(retention.retainedShare)}</p><p className="text-xs text-muted-foreground">en suivi actif</p></div>
+        {RETENTION_ROWS.map(([key, label]) => <div key={key} className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-2xl font-bold">{retention.counts[key]}</p></div>)}
+      </div>
+      : <p className="flex items-center gap-2 text-sm text-muted-foreground"><Info className="size-4" />Moins de {MIN_DENOMINATOR} patients : la répartition n’est pas publiée, pour ne pas permettre de reconnaître une personne.</p>}</CardContent>
   </Card>
 }

@@ -3,6 +3,7 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { db } from "../db/index.js";
 import { activeIngredient, alert, alertEvent, medication, patient, patientOtherIntake } from "../db/schema.js";
 import { buildSafetyReport, loadActiveIntakeInfos, loadAllergies, loadCurrentTreatmentMedicationIds, loadInteractions, loadMedInfos } from "./drug-safety.js";
+import { leavesCare } from "./care-status.rules.js";
 import {
   CATEGORY_SUBSTANCE_KINDS, intakeIdsOf, matchSubstance, planInteractionAlert,
   type ActiveInteractionAlert, type IntakeCategory,
@@ -35,8 +36,9 @@ const RESOLVED_BY_SYSTEM = "AUTO_RESOLVED";
 
 /** Crée, met à jour ou lève l'alerte « interaction » du patient. Réentrante, comme les alertes d'observance. */
 export const evaluateInteractionAlert = async (patientId: string, now = new Date()) => {
-  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, patientId)).limit(1);
-  if (!profile?.etablissementId || profile.anonymizedAt) return { action: "NONE" as const };
+  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt, careStatus: patient.careStatus }).from(patient).where(eq(patient.id, patientId)).limit(1);
+  // Patient sorti du suivi (transfert, arrêt, décès) : plus aucune alerte, ses alertes ouvertes ont été clôturées au changement de statut.
+  if (!profile?.etablissementId || profile.anonymizedAt || leavesCare(profile.careStatus)) return { action: "NONE" as const };
 
   const { findings } = await analyzePatientIntakes(patientId);
   const alerts = await db.select({ id: alert.id, status: alert.status, data: alert.data, resolvedByUserId: alert.resolvedByUserId })

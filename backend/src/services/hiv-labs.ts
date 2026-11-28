@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, min, ne } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { alert, alertEvent, hivLabResult, patient, prescription } from "../db/schema.js";
+import { leavesCare } from "./care-status.rules.js";
 import { addMonths, desiredLabAlerts, planLabAlert, summarizeLabs, type LabRow } from "./hiv-labs.rules.js";
 
 export * from "./hiv-labs.rules.js";
@@ -39,8 +40,9 @@ const RESOLUTION = { VIROLOGICAL: "Charge virale revenue sous 1000 copies/mL.", 
 
 /** Crée, met à jour ou lève les alertes « charge virale » et « CD4 bas » du patient, après la saisie d'un résultat. */
 export const evaluateLabAlerts = async (patientId: string, now = new Date()) => {
-  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, patientId)).limit(1);
-  if (!profile?.etablissementId || profile.anonymizedAt) return [];
+  const [profile] = await db.select({ etablissementId: patient.etablissementId, anonymizedAt: patient.anonymizedAt, careStatus: patient.careStatus }).from(patient).where(eq(patient.id, patientId)).limit(1);
+  // Patient sorti du suivi (transfert, arrêt, décès) : plus aucune alerte, ses alertes ouvertes ont été clôturées au changement de statut.
+  if (!profile?.etablissementId || profile.anonymizedAt || leavesCare(profile.careStatus)) return [];
   const desired = desiredLabAlerts(await loadLabRows([patientId]));
   const plans = [];
   for (const type of ["VIROLOGICAL", "LOW_CD4"] as const) {

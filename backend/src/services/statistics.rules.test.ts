@@ -55,3 +55,19 @@ describe("statistiques agrégées", () => {
     assert.deepEqual(groups.map((group) => [group.key, group.indicators.patients]), [["ESTUAIRE", 2], ["NYANGA", 1]]);
   });
 });
+
+describe("rétention en soins", async () => {
+  const { retentionSummary } = await import("./statistics.rules.js");
+  it("ne publie rien sous 5 patients", () => {
+    assert.deepEqual(retentionSummary(["ACTIVE", "DECEASED"]), { total: 2, published: false });
+  });
+  it("compte les statuts et la part retenue en soins", () => {
+    const summary = retentionSummary(["ACTIVE", "ACTIVE", "ACTIVE", "LOST_TO_FOLLOW_UP", "DECEASED", "TRANSFERRED_OUT"]);
+    assert.equal(summary.published, true);
+    if (summary.published) {
+      assert.equal(summary.inCare, 4);
+      assert.equal(summary.counts.DECEASED, 1);
+      assert.equal(summary.retainedShare, 0.5);
+    }
+  });
+});

@@ -80,3 +80,18 @@ export const indicatorsBy = <K extends string>(facts: readonly PatientFacts[], k
   return [...groups].map(([key, items]) => ({ key, indicators: aggregateIndicators(items) }))
     .sort((a, b) => b.indicators.patients - a.indicators.patients);
 };
+
+export type CareStatusCount = "ACTIVE" | "TRANSFERRED_OUT" | "LOST_TO_FOLLOW_UP" | "STOPPED" | "DECEASED";
+
+/**
+ * Rétention en soins (P3) : répartition des patients du périmètre par statut de suivi.
+ * Sous MIN_DENOMINATOR patients au total, rien n'est publié (un seul décès identifierait la personne).
+ */
+export const retentionSummary = (statuses: readonly CareStatusCount[]) => {
+  const total = statuses.length;
+  if (total < MIN_DENOMINATOR) return { total, published: false as const };
+  const counts = { ACTIVE: 0, TRANSFERRED_OUT: 0, LOST_TO_FOLLOW_UP: 0, STOPPED: 0, DECEASED: 0 } as Record<CareStatusCount, number>;
+  for (const status of statuses) counts[status] += 1;
+  const inCare = counts.ACTIVE + counts.LOST_TO_FOLLOW_UP;
+  return { total, published: true as const, counts, inCare, retainedShare: counts.ACTIVE / total };
+};

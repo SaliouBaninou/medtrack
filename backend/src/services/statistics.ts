@@ -2,7 +2,8 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "dri
 import { db } from "../db/index.js";
 import { alert, etablissement, patient, patientOtherIntake, scheduledDose, sideEffectReport, treatmentLineChange } from "../db/schema.js";
 import { virologyByPatient } from "./hiv-labs.js";
-import { aggregateIndicators, indicatorsBy, type PatientFacts } from "./statistics.rules.js";
+import { aggregateIndicators, indicatorsBy, retentionSummary, type PatientFacts } from "./statistics.rules.js";
+import { leavesCare } from "./care-status.rules.js";
 
 export * from "./statistics.rules.js";
 
@@ -11,7 +12,7 @@ export type StatisticsScope = { etablissementId?: string | undefined; province?:
 
 /** Patients rattachés à un établissement (comptes supprimés exclus), avec leur province. */
 const loadScopePatients = (scope: StatisticsScope) =>
-  db.select({ patientId: patient.id, etablissementId: patient.etablissementId, province: etablissement.province })
+  db.select({ patientId: patient.id, etablissementId: patient.etablissementId, province: etablissement.province, careStatus: patient.careStatus })
     .from(patient).innerJoin(etablissement, eq(patient.etablissementId, etablissement.id))
     .where(and(
       isNull(patient.anonymizedAt), isNotNull(patient.etablissementId),
@@ -21,7 +22,8 @@ const loadScopePatients = (scope: StatisticsScope) =>
 
 /** Un fait par patient : ligne ARV, observance 30 jours, virologie, prises déclarées, effets indésirables, alertes. */
 export const loadPatientFacts = async (scope: StatisticsScope, now = new Date()): Promise<PatientFacts[]> => {
-  const patients = await loadScopePatients(scope);
+  // Indicateurs actuels sur les patients suivis seulement (actifs ou perdus de vue) : un patient décédé ou transféré ne fausse plus les taux.
+  const patients = (await loadScopePatients(scope)).filter((row) => !leavesCare(row.careStatus));
   const ids = patients.map((row) => row.patientId);
   if (!ids.length) return [];
   const since30 = new Date(now.getTime() - 30 * DAY);
@@ -75,13 +77,15 @@ export const monthlyAdherence = async (scope: StatisticsScope, now = new Date())
 };
 
 export const buildStatistics = async (scope: StatisticsScope, withBreakdown: boolean) => {
-  const [facts, monthly, etablissements] = await Promise.all([
+  const [facts, monthly, etablissements, scopePatients] = await Promise.all([
     loadPatientFacts(scope), monthlyAdherence(scope),
     db.select({ id: etablissement.id, name: etablissement.name, province: etablissement.province, city: etablissement.city }).from(etablissement),
+    loadScopePatients(scope),
   ]);
   const names = new Map(etablissements.map((item) => [item.id, item]));
   return {
     indicators: aggregateIndicators(facts),
+    retention: retentionSummary(scopePatients.map((row) => row.careStatus)),
     monthly,
     byProvince: withBreakdown ? indicatorsBy(facts, (item) => item.province ?? "NON_RENSEIGNEE") : [],
     byEtablissement: withBreakdown

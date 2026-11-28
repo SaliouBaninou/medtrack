@@ -17,6 +17,8 @@ import { addDays, DEFAULT_TIME_ZONE, isValidTimeZone, localDateOf } from "../ser
 import { loadDoctorProfile, loadPatientAccess } from "../services/patient-access.js";
 import { appointmentCountsForPatients } from "../services/appointments.js";
 import { appointment } from "../db/schema.js";
+import { leavesCare } from "../services/care-status.rules.js";
+import { ltfuSuggestionsFor } from "../services/care-status.js";
 import type { AlertActionInput, SideEffectInput } from "../zod-schema/monitoring.js";
 
 type Locals = Partial<AuthenticatedLocals> & { validatedQuery?: Record<string, unknown> };
@@ -262,12 +264,20 @@ export const getDoctorDashboard = async (_req: Request, res: Response<unknown, L
     const since7 = new Date(now.getTime() - 7 * DAY).toISOString();
     const since30 = new Date(now.getTime() - 30 * DAY);
 
-    const patients = await db.select({ id: patient.id, name: user.name, email: user.email })
+    const everyone = await db.select({ id: patient.id, name: user.name, email: user.email, careStatus: patient.careStatus })
       .from(patient).innerJoin(user, eq(patient.userId, user.id))
       .where(and(eq(patient.doctorId, profile.id), eq(patient.etablissementId, profile.etablissementId), isNull(patient.anonymizedAt)));
+    // Tableau de bord = patients suivis (actifs ou perdus de vue) ; les sorties du suivi sont seulement comptées.
+    const patients = everyone.filter((item) => !leavesCare(item.careStatus));
+    const outOfCare = everyone.length - patients.length;
     const ids = patients.map((item) => item.id);
+    // Brouillons d'ordonnance à valider, pour tous les patients du médecin.
+    const drafts = await db.select({ id: prescription.id, patientId: prescription.patientId, createdAt: prescription.createdAt, renewedFromId: prescription.renewedFromId, patientName: user.name })
+      .from(prescription).innerJoin(patient, eq(prescription.patientId, patient.id)).innerJoin(user, eq(patient.userId, user.id))
+      .where(and(eq(prescription.doctorId, profile.id), eq(prescription.etablissementId, profile.etablissementId), eq(prescription.status, "DRAFT")))
+      .orderBy(desc(prescription.createdAt)).limit(50);
     if (!ids.length) {
-      return res.status(200).json({ success: true, kpis: { patients: 0, treated: 0, activeAlerts: 0, highAlerts: 0, newSideEffects: 0, adherence7: null, appointments: { upcoming7: 0, toClose: 0, missed30: 0 } }, lines: lineStatistics([]), virology: virologyStatistics([]), patients: [], alerts: [], sideEffects: [] });
+      return res.status(200).json({ success: true, outOfCare, drafts, ltfu: [], kpis: { patients: 0, treated: 0, activeAlerts: 0, highAlerts: 0, newSideEffects: 0, adherence7: null, appointments: { upcoming7: 0, toClose: 0, missed30: 0 } }, lines: lineStatistics([]), virology: virologyStatistics([]), patients: [], alerts: [], sideEffects: [] });
     }
 
     const done = sql`${scheduledDose.status} IN ('TAKEN', 'TAKEN_LATE')`;
@@ -296,7 +306,7 @@ export const getDoctorDashboard = async (_req: Request, res: Response<unknown, L
       db.select({ patientId: treatmentLineChange.patientId, fromLine: treatmentLineChange.fromLine, toLine: treatmentLineChange.toLine, reason: treatmentLineChange.reason, createdAt: treatmentLineChange.createdAt })
         .from(treatmentLineChange).where(and(inArray(treatmentLineChange.patientId, ids), eq(treatmentLineChange.etablissementId, profile.etablissementId))),
     ]);
-    const [virology, appointmentCounts] = await Promise.all([virologyByPatient(ids), appointmentCountsForPatients(ids)]);
+    const [virology, appointmentCounts, ltfuSuggestions] = await Promise.all([virologyByPatient(ids), appointmentCountsForPatients(ids), ltfuSuggestionsFor(patients)]);
     const lineOf = new Map<string, { line: number; at: Date }>();
     for (const row of lineHistory) {
       const known = lineOf.get(row.patientId);
@@ -340,6 +350,10 @@ export const getDoctorDashboard = async (_req: Request, res: Response<unknown, L
         adherence7: measured.length ? measured.reduce((sum, item) => sum + item.adherence7!, 0) / measured.length : null,
         appointments: appointmentCounts,
       },
+      outOfCare,
+      drafts,
+      // Suggestions « perdu de vue » (définition OMS), jamais appliquées automatiquement.
+      ltfu: [...ltfuSuggestions.entries()].map(([patientId, suggestion]) => ({ patientId, patientName: nameOf.get(patientId) ?? "", ...suggestion })).sort((a, b) => b.days - a.days),
       lines: lineStatistics(lineHistory),
       virology: virologyStatistics([...virology.values()]),
       patients: rows,

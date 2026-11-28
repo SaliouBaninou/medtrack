@@ -23,6 +23,8 @@ export interface Statistics {
   byProvince: { key: Province | "NON_RENSEIGNEE"; indicators: Indicators }[]
   byEtablissement: { key: string; name: string; province: Province | null; city: string | null; indicators: Indicators }[]
   etablissementsWithoutProvince: string[]
+  /** Rétention en soins : répartition par statut de suivi, non publiée sous 5 patients. */
+  retention?: { total: number; published: false } | { total: number; published: true; inCare: number; retainedShare: number; counts: Record<"ACTIVE" | "TRANSFERRED_OUT" | "LOST_TO_FOLLOW_UP" | "STOPPED" | "DECEASED", number> }
 }
 
 export const MIN_DENOMINATOR = 5

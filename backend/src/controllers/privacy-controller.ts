@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
-import { aliasedTable, and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { aliasedTable, and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
-  hivClinicalStage, hivDiagnosis, hivDiagnosticTest, opportunisticInfection, patientCareStatusEvent, account as account_, alert, alertEvent, auditLog, consultation, doseEvent, doseEventReason, hospitalAdmin, medicalHistory, medicalRecord, medication, patient, patientAllergy,
+  appointment, hivClinicalStage, hivDiagnosis, hivDiagnosticTest, opportunisticInfection, patientCareStatusEvent, account as account_, alert, alertEvent, auditLog, consultation, doseEvent, doseEventReason, hospitalAdmin, medicalHistory, medicalRecord, medication, patient, patientAllergy,
   patientAssignment, patientConsent, patientDiagnosis, prescription, prescriptionItem, scheduledDose, session, sideEffectReport, patientOtherIntake, hivLabResult, user, verification, vitalSign,
 } from "../db/schema.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
@@ -107,9 +107,10 @@ export const exportMyData = async (_req: Request, res: Response<unknown, Locals>
       db.select({ occurredAt: consultation.occurredAt, reason: consultation.reason, conclusion: consultation.conclusion, recommendations: consultation.recommendations }).from(consultation).where(eq(consultation.patientId, id)).orderBy(desc(consultation.occurredAt)),
       db.select({ name: patientDiagnosis.name, code: patientDiagnosis.code, status: patientDiagnosis.status, certainty: patientDiagnosis.certainty, diagnosedAt: patientDiagnosis.diagnosedAt }).from(patientDiagnosis).where(eq(patientDiagnosis.patientId, id)).orderBy(desc(patientDiagnosis.createdAt)),
       db.select({ measurementType: vitalSign.measurementType, value: vitalSign.value, unit: vitalSign.unit, measuredAt: vitalSign.measuredAt }).from(vitalSign).where(eq(vitalSign.patientId, id)).orderBy(desc(vitalSign.measuredAt)),
-      db.select({ id: prescription.id, status: prescription.status, startDate: prescription.startDate, endDate: prescription.endDate, createdAt: prescription.createdAt, medication: medication.brandName, inn: medication.inn, doseQuantity: prescriptionItem.doseQuantity, doseUnit: prescriptionItem.doseUnit, schedule: prescriptionItem.schedule, instructions: prescriptionItem.instructions, version: prescriptionItem.version, validFrom: prescriptionItem.validFrom, validTo: prescriptionItem.validTo })
+      db.select({ id: prescription.id, number: prescription.number, validatedAt: prescription.validatedAt, status: prescription.status, startDate: prescription.startDate, endDate: prescription.endDate, createdAt: prescription.createdAt, medication: medication.brandName, inn: medication.inn, doseQuantity: prescriptionItem.doseQuantity, doseUnit: prescriptionItem.doseUnit, schedule: prescriptionItem.schedule, instructions: prescriptionItem.instructions, version: prescriptionItem.version, validFrom: prescriptionItem.validFrom, validTo: prescriptionItem.validTo })
         .from(prescription).innerJoin(prescriptionItem, eq(prescriptionItem.prescriptionId, prescription.id)).innerJoin(medication, eq(prescriptionItem.medicationId, medication.id))
-        .where(eq(prescription.patientId, id)).orderBy(desc(prescription.createdAt), asc(prescriptionItem.validFrom)),
+        // Ordonnances validées seulement : un brouillon (même abandonné) n'a jamais été prescrit au patient.
+        .where(and(eq(prescription.patientId, id), isNotNull(prescription.validatedAt))).orderBy(desc(prescription.createdAt), asc(prescriptionItem.validFrom)),
       db.select({ id: scheduledDose.id, scheduledAt: scheduledDose.scheduledAt, status: scheduledDose.status, respondedAt: scheduledDose.respondedAt, delayMinutes: scheduledDose.delayMinutes, medication: medication.brandName })
         .from(scheduledDose).innerJoin(medication, eq(scheduledDose.medicationId, medication.id))
         .where(eq(scheduledDose.patientId, id)).orderBy(asc(scheduledDose.scheduledAt)),
@@ -122,7 +123,7 @@ export const exportMyData = async (_req: Request, res: Response<unknown, Locals>
         .from(hivLabResult).where(eq(hivLabResult.patientId, id)).orderBy(desc(hivLabResult.sampledOn)),
     ]);
     // Diagnostic VIH (P2.5) : fiche(s), tests et stades OMS non retirés ; infections opportunistes (P2.6) non retirées.
-    const [hivDiagnoses, hivTests, hivStages, infections, careStatusHistory] = await Promise.all([
+    const [hivDiagnoses, hivTests, hivStages, infections, careStatusHistory, appointments] = await Promise.all([
       db.select({ status: hivDiagnosis.status, hivType: hivDiagnosis.hivType, diagnosedOn: hivDiagnosis.diagnosedOn, confirmedOn: hivDiagnosis.confirmedOn, careEntryOn: hivDiagnosis.careEntryOn, transmissionMode: hivDiagnosis.transmissionMode }).from(hivDiagnosis).where(eq(hivDiagnosis.patientId, id)),
       db.select({ testType: hivDiagnosticTest.testType, testName: hivDiagnosticTest.testName, result: hivDiagnosticTest.result, performedOn: hivDiagnosticTest.performedOn, laboratory: hivDiagnosticTest.laboratory }).from(hivDiagnosticTest).where(and(eq(hivDiagnosticTest.patientId, id), isNull(hivDiagnosticTest.retractedAt))).orderBy(asc(hivDiagnosticTest.performedOn)),
       db.select({ stage: hivClinicalStage.stage, assessedOn: hivClinicalStage.assessedOn }).from(hivClinicalStage).where(and(eq(hivClinicalStage.patientId, id), isNull(hivClinicalStage.retractedAt))).orderBy(asc(hivClinicalStage.assessedOn)),
@@ -130,6 +131,9 @@ export const exportMyData = async (_req: Request, res: Response<unknown, Locals>
         .from(opportunisticInfection).where(and(eq(opportunisticInfection.patientId, id), isNull(opportunisticInfection.retractedAt))).orderBy(asc(opportunisticInfection.diagnosedOn)),
       db.select({ previousStatus: patientCareStatusEvent.previousStatus, status: patientCareStatusEvent.status, effectiveOn: patientCareStatusEvent.effectiveOn, reason: patientCareStatusEvent.reason, details: patientCareStatusEvent.details, correction: patientCareStatusEvent.correction, recordedAt: patientCareStatusEvent.createdAt })
         .from(patientCareStatusEvent).where(eq(patientCareStatusEvent.patientId, id)).orderBy(asc(patientCareStatusEvent.createdAt)),
+      // Rendez-vous (droit d'accès) : type, date, lieu, statut ; le motif interne et le nom du soignant sont repris tels quels.
+      db.select({ type: appointment.type, scheduledAt: appointment.scheduledAt, durationMinutes: appointment.durationMinutes, location: appointment.location, reason: appointment.reason, status: appointment.status, statusNote: appointment.statusNote, professional: user.name })
+        .from(appointment).innerJoin(user, eq(appointment.professionalUserId, user.id)).where(eq(appointment.patientId, id)).orderBy(asc(appointment.scheduledAt)),
     ]);
     const reasons = events.length
       ? await db.select({ eventId: doseEventReason.doseEventId, code: doseEventReason.code, detail: doseEventReason.detail }).from(doseEventReason).where(inArray(doseEventReason.doseEventId, events.map((event) => event.id)))
@@ -153,6 +157,7 @@ export const exportMyData = async (_req: Request, res: Response<unknown, Locals>
       hivDiagnosis: { diagnoses: hivDiagnoses, tests: hivTests, clinicalStages: hivStages },
       opportunisticInfections: infections,
       careStatusHistory,
+      appointments,
       prescriptions,
       doses: doses.map(({ id: doseId, ...dose }) => ({ ...dose, events: eventsByDose.get(doseId) ?? [] })),
       sideEffects,
