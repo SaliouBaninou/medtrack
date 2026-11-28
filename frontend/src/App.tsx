@@ -23,6 +23,7 @@ import Treatments from "./pages/doctor/Treatments.tsx"
 import DoctorInterns from "./pages/doctor/Interns.tsx"
 import MedicalRecord from "./pages/doctor/MedicalRecord.tsx"
 import MedicationLibrary from "./pages/shared/MedicationLibrary.tsx"
+import Agenda from "./pages/shared/Agenda.tsx"
 
 import Home from "./pages/publics/Home.tsx"
 import ForgotPassword from "./pages/auth/ForgotPassword.tsx"
@@ -72,6 +73,7 @@ const router = createBrowserRouter([
                 { path: "patients", Component: DoctorPatients },
                 { path: "patients/:patientId/dossier", Component: MedicalRecord },
                 { path: "traitements", Component: Treatments },
+                { path: "rendez-vous", element: <Agenda basePath="/medecin" /> },
                 { path: "stagiaires", Component: DoctorInterns },
                 { path: "medicaments", Component: MedicationLibrary },
                 { path: "interactions", Component: Interactions },
@@ -98,6 +100,7 @@ const router = createBrowserRouter([
               children: [
                 { index: true, element: <Navigate to="patients" replace /> },
                 { path: "patients", element: <InternPatients space="psychologist" /> },
+                { path: "rendez-vous", element: <Agenda basePath="/psychologue" psychologist /> },
                 { path: "patients/:patientId/dossier", Component: MedicalRecord },
               ],
             }],

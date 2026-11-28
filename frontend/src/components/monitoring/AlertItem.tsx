@@ -1,13 +1,13 @@
 import { useState } from "react"
 import { Link } from "react-router"
-import { AlertTriangle, CheckCircle2, FlaskConical, Hand, Loader2, Microscope, Pill, ShieldAlert, TrendingDown } from "lucide-react"
+import { AlertTriangle, CalendarX, CheckCircle2, FlaskConical, Hand, Loader2, Microscope, Pill, ShieldAlert, TrendingDown } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { severityLabels, severityStyles, useUpdateAlert, type Alert } from "@/hooks/use-monitoring"
 
-const typeIcons = { CONSECUTIVE_MISSED: AlertTriangle, LOW_ADHERENCE: TrendingDown, SIDE_EFFECT: Pill, INTERACTION: FlaskConical, VIROLOGICAL: Microscope, LOW_CD4: ShieldAlert } as const
+const typeIcons = { CONSECUTIVE_MISSED: AlertTriangle, LOW_ADHERENCE: TrendingDown, SIDE_EFFECT: Pill, INTERACTION: FlaskConical, VIROLOGICAL: Microscope, LOW_CD4: ShieldAlert, MISSED_APPOINTMENT: CalendarX } as const
 const dateTime = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
 
 /** Une alerte, avec « Prendre en charge » et « Clôturer » (note facultative) pour le médecin. */
@@ -43,6 +43,7 @@ export function AlertItem({ alert, showPatient, readOnly }: { alert: Alert; show
         </p>
         <p className="mt-2 text-sm">{alert.message}</p>
         {(alert.type === "VIROLOGICAL" || alert.type === "LOW_CD4") && <Link className="mt-1 inline-block text-sm font-medium text-teal-700 hover:underline" to={`/medecin/patients/${alert.patientId}/dossier?section=labs`}>Voir la biologie VIH</Link>}
+        {alert.type === "MISSED_APPOINTMENT" && <Link className="mt-1 inline-block text-sm font-medium text-teal-700 hover:underline" to={`/medecin/patients/${alert.patientId}/dossier?section=appointments`}>Voir les rendez-vous</Link>}
         {alert.type === "INTERACTION" && <Link className="mt-1 inline-block text-sm font-medium text-teal-700 hover:underline" to={`/medecin/patients/${alert.patientId}/dossier?section=intakes`}>Voir l’analyse des interactions</Link>}
         {alert.resolutionNote && alert.status === "RESOLVED" && <p className="mt-1 text-xs text-muted-foreground">Clôture : {alert.resolutionNote}</p>}
 

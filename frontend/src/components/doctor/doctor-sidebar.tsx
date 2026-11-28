@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Activity, ClipboardList, FlaskConical, GraduationCap, HeartPulse, LayoutDashboard, Pill, UsersRound } from "lucide-react"
+import { Activity, CalendarClock, ClipboardList, FlaskConical, GraduationCap, HeartPulse, LayoutDashboard, Pill, UsersRound } from "lucide-react"
 import { NavLink, useLocation } from "react-router"
 import { NavUser } from "@/components/nav-user"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarGroupContent } from "@/components/ui/sidebar"
@@ -11,6 +11,7 @@ type NavItem = { title: string; url: string; icon: React.ReactNode; exact?: bool
 const doctorLinks: NavItem[] = [
   { title: "Tableau de bord", url: "/medecin", icon: <LayoutDashboard />, exact: true },
   { title: "Patients", url: "/medecin/patients", icon: <UsersRound /> },
+  { title: "Agenda", url: "/medecin/rendez-vous", icon: <CalendarClock /> },
   { title: "Traitements", url: "/medecin/traitements", icon: <ClipboardList /> },
   { title: "Stagiaires", url: "/medecin/stagiaires", icon: <GraduationCap /> },
   { title: "Médicaments", url: "/medecin/medicaments", icon: <Pill /> },
@@ -29,6 +30,7 @@ export function DoctorSidebar(props: React.ComponentProps<typeof Sidebar>) {
 
 const psychologistLinks: NavItem[] = [
   { title: "Mes patients", url: "/psychologue/patients", icon: <UsersRound /> },
+  { title: "Agenda", url: "/psychologue/rendez-vous", icon: <CalendarClock /> },
 ]
 
 export function PsychologistSidebar(props: React.ComponentProps<typeof Sidebar>) {

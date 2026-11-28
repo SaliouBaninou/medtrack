@@ -1,5 +1,5 @@
 import { Link } from "react-router"
-import { Activity, BellRing, ClipboardList, Microscope, Pill, ShieldCheck, UsersRound, Waypoints } from "lucide-react"
+import { Activity, BellRing, CalendarClock, ClipboardList, Microscope, Pill, ShieldCheck, UsersRound, Waypoints } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -29,14 +29,15 @@ export default function DoctorHome() {
       <p className="mt-2 text-sm text-muted-foreground">L’observance de vos patients et ce qui demande votre attention. Mise à jour automatique toutes les minutes.</p>
     </header>
 
-    {query.isLoading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-28" />)}</div>
+    {query.isLoading ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">{[0, 1, 2, 3, 4].map((index) => <Skeleton key={index} className="h-28" />)}</div>
       : query.isError || !data ? <Card><CardContent className="p-8 text-center text-sm text-destructive">Impossible de charger le tableau de bord.</CardContent></Card>
         : <>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <Kpi icon={<UsersRound className="size-5" />} label="Patients suivis" value={String(data.kpis.patients)} hint={`${data.kpis.treated} avec un traitement en cours`} />
             <Kpi icon={<Activity className="size-5" />} label="Observance moyenne (7 j)" value={percent(data.kpis.adherence7)} hint="Prises effectuées / prises prévues" tone={data.kpis.adherence7 === null ? "neutral" : data.kpis.adherence7 >= 0.8 ? "good" : data.kpis.adherence7 >= 0.5 ? "warn" : "bad"} />
             <Kpi icon={<BellRing className="size-5" />} label="Alertes actives" value={String(data.kpis.activeAlerts)} hint={data.kpis.highAlerts ? `dont ${data.kpis.highAlerts} grave${data.kpis.highAlerts > 1 ? "s" : ""}` : "Aucune alerte grave"} tone={data.kpis.highAlerts ? "bad" : data.kpis.activeAlerts ? "warn" : "good"} />
             <Kpi icon={<Pill className="size-5" />} label="Effets indésirables à examiner" value={String(data.kpis.newSideEffects)} hint="Déclarés par vos patients" tone={data.kpis.newSideEffects ? "warn" : "good"} />
+            {data.kpis.appointments && <Link to="/medecin/rendez-vous" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Kpi icon={<CalendarClock className="size-5" />} label="Rendez-vous (7 j)" value={String(data.kpis.appointments.upcoming7)} hint={data.kpis.appointments.toClose || data.kpis.appointments.missed30 ? `${data.kpis.appointments.toClose} à clôturer · ${data.kpis.appointments.missed30} manqué${data.kpis.appointments.missed30 > 1 ? "s" : ""} (30 j)` : "Aucun à clôturer ni manqué"} tone={data.kpis.appointments.toClose || data.kpis.appointments.missed30 ? "warn" : "good"} /></Link>}
           </section>
 
           <section className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">

@@ -4,7 +4,7 @@ import type { VirologyStatistics, ViralLoadStatus } from "@/hooks/use-hiv-labs"
 
 export type Severity = "LOW" | "MEDIUM" | "HIGH"
 export type AlertStatus = "OPEN" | "ACKNOWLEDGED" | "RESOLVED"
-export type AlertType = "CONSECUTIVE_MISSED" | "LOW_ADHERENCE" | "SIDE_EFFECT" | "INTERACTION" | "VIROLOGICAL" | "LOW_CD4"
+export type AlertType = "CONSECUTIVE_MISSED" | "LOW_ADHERENCE" | "SIDE_EFFECT" | "INTERACTION" | "VIROLOGICAL" | "LOW_CD4" | "MISSED_APPOINTMENT"
 
 export interface Alert {
   id: string
@@ -40,6 +40,8 @@ export interface Adherence {
   streak: number
   daily: (AdherenceSummary & { date: string })[]
   reasons: { code: string; count: number }[]
+  /** Assiduité aux rendez-vous sur la période : critère distinct des prises. */
+  appointments?: { completed: number; missed: number; next: { scheduledAt: string; type: string } | null }
 }
 
 export interface SideEffectReport {
@@ -83,7 +85,7 @@ export interface LineStatistics {
 }
 
 export interface Dashboard {
-  kpis: { patients: number; treated: number; activeAlerts: number; highAlerts: number; newSideEffects: number; adherence7: number | null }
+  kpis: { patients: number; treated: number; activeAlerts: number; highAlerts: number; newSideEffects: number; adherence7: number | null; appointments?: { upcoming7: number; toClose: number; missed30: number } }
   lines: LineStatistics
   virology: VirologyStatistics
   patients: DashboardPatient[]

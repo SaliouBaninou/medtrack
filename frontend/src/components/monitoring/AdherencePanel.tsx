@@ -48,6 +48,11 @@ export function AdherencePanel({ patientId, readOnly }: { patientId: string; rea
             <Stat label="Ponctualité" value={percent(data.period.onTimeRate)} hint="Prises dans la tolérance de 30 min" />
             <Stat label="Série en cours" value={data.streak ? `${data.streak} manquée${data.streak > 1 ? "s" : ""}` : "Aucune"} hint="Prises manquées d’affilée" alert={data.streak >= 3} />
           </div>
+          {data.appointments && <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Stat label={`Rendez-vous honorés (${days} j)`} value={String(data.appointments.completed)} hint="Clôturés comme honorés" />
+            <Stat label={`Rendez-vous manqués (${days} j)`} value={String(data.appointments.missed)} hint="Le patient n’est pas venu" alert={data.appointments.missed > 0} />
+            <Stat label="Prochain rendez-vous" value={data.appointments.next ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(data.appointments.next.scheduledAt)) : "Aucun"} hint={data.appointments.next ? new Intl.DateTimeFormat("fr-FR", { timeStyle: "short" }).format(new Date(data.appointments.next.scheduledAt)) : "Aucun rendez-vous planifié"} alert={!data.appointments.next} />
+          </div>}
 
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Activity className="size-4" />Prises par jour</CardTitle></CardHeader>
