@@ -113,6 +113,16 @@ export function EntryActions({ patientId, path, entryId, entryLabel, fields, ent
   </div>
 }
 
+/** Bouton « Corrigé N fois » seul, pour une entrée modifiée par un autre formulaire (ex. fiche diagnostic VIH). */
+export function RevisionHistoryButton({ patientId, entryId, entryLabel, fields, count }: { patientId: string; entryId: string; entryLabel: string; fields: CorrectionField[]; count: number }) {
+  const [open, setOpen] = useState(false)
+  if (!count) return null
+  return <>
+    <Button type="button" size="sm" variant="ghost" className="text-muted-foreground" onClick={() => setOpen(true)}><History className="mr-1.5 size-3.5" />Modifié {count} fois</Button>
+    {open && <RevisionHistory patientId={patientId} entryId={entryId} entryLabel={entryLabel} fields={fields} onClose={() => setOpen(false)} />}
+  </>
+}
+
 function RevisionHistory({ patientId, entryId, entryLabel, fields, onClose }: { patientId: string; entryId: string; entryLabel: string; fields: CorrectionField[]; onClose: () => void }) {
   const query = useQuery({ queryKey: ["record-revisions", patientId, entryId], queryFn: () => api.get<{ revisions: Revision[] }>(`/patients/${patientId}/revisions/${entryId}`) })
   // Le motif de consultation est stocké dans la colonne `reason` : on retrouve le champ par son nom de colonne.
