@@ -343,9 +343,10 @@ router.get("/patients", requireAuthentication, requireRole("admin", "medecin", "
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post("/patients/:id/ban", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema }), banPatient);
-router.post("/patients/:id/unban", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema }), unbanPatient);
-router.get("/patients/:id", requireAuthentication, requireRole("patient", "admin", "medecin"), validate({ params: patientIdSchema }), getPatient);
+// Suspension du compte : administrateur de l'établissement du patient (le superadmin passe toujours).
+router.post("/patients/:id/ban", requireAuthentication, requireRole("admin"), validate({ params: patientIdSchema }), banPatient);
+router.post("/patients/:id/unban", requireAuthentication, requireRole("admin"), validate({ params: patientIdSchema }), unbanPatient);
+router.get("/patients/:id", requireAuthentication, requireRole("patient", "medecin"), validate({ params: patientIdSchema }), getPatient);
 router.put("/patients/:id", requireAuthentication, requireRole("patient", "medecin"), validate({ params: patientIdSchema, body: updatePatientSchema }), updatePatient);
 router.delete("/patients/:id", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema }), deletePatient);
 

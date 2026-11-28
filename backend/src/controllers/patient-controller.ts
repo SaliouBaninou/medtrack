@@ -284,6 +284,13 @@ export const assignPatientToHospital = async (
 
 const findPatient = (id: string) => db.query.patient.findFirst({ where: { id } });
 
+/** Suspendre ou réactiver un compte patient : superadmin, ou administrateur de l'établissement auquel le patient est rattaché. */
+const canSuspendPatient = async (role: string | null | undefined, requesterId: string, patientData: { userId: string; etablissementId: string | null }) => {
+  if (requesterId === patientData.userId) return false;
+  const scope = await getPatientScope(role, requesterId);
+  return scope.kind === "all" || (scope.kind === "hospital" && patientData.etablissementId !== null && scope.etablissementId === patientData.etablissementId);
+};
+
 const canManagePatient = async (role: string | null | undefined, requesterId: string, patientData: { userId: string; etablissementId: string | null; doctorId: string | null }) => {
   if (requesterId === patientData.userId) return true;
   const scope = await getPatientScope(role, requesterId);
@@ -333,14 +340,14 @@ export const banPatient = async (
   try {
     const existing = await findPatient(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: "Le patient n'existe pas." });
-    if (!(await canManagePatient(res.locals.user?.role, res.locals.user!.id, existing)) || existing.userId === res.locals.user!.id) {
-      return res.status(403).json({ success: false, message: "Vous ne pouvez pas bannir ce patient." });
+    if (!(await canSuspendPatient(res.locals.user?.role, res.locals.user!.id, existing))) {
+      return res.status(403).json({ success: false, message: "Ce patient n'est pas rattaché à votre établissement." });
     }
     await auth.api.banUser({
       body: { userId: existing.userId, banReason: "Compte patient suspendu par l'administrateur de son établissement." },
       headers: fromNodeHeaders(req.headers),
     });
-    return res.status(200).json({ success: true, message: "Patient banni avec succès." });
+    return res.status(200).json({ success: true, message: "Compte patient suspendu." });
   } catch (error) {
     console.error("Erreur bannissement patient :", error);
     return res.status(500).json({ success: false, message: "Une erreur est survenue lors du bannissement du patient." });
@@ -354,8 +361,8 @@ export const unbanPatient = async (
   try {
     const existing = await findPatient(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: "Le patient n'existe pas." });
-    if (!(await canManagePatient(res.locals.user?.role, res.locals.user!.id, existing)) || existing.userId === res.locals.user!.id) {
-      return res.status(403).json({ success: false, message: "Vous ne pouvez pas réactiver ce patient." });
+    if (!(await canSuspendPatient(res.locals.user?.role, res.locals.user!.id, existing))) {
+      return res.status(403).json({ success: false, message: "Ce patient n'est pas rattaché à votre établissement." });
     }
     await auth.api.unbanUser({ body: { userId: existing.userId }, headers: fromNodeHeaders(req.headers) });
     return res.status(200).json({ success: true, message: "Patient réactivé avec succès." });
