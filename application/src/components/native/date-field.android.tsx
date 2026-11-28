@@ -12,7 +12,7 @@ export function DateField({ label, value, onChange, maximumDate = new Date() }: 
     <View>
       <Pressable accessibilityRole="button" onPress={() => { haptic.tap(); setOpen((current) => !current); }} className="min-h-[52px] flex-row items-center justify-between gap-3">
         <Text className="text-[15px] font-semibold text-[#13302a]">{label}</Text>
-        <Text className={`text-[14px] font-semibold ${value ? "text-[#075a51]" : "text-[#94a59f]"}`}>{value ? formatIsoDate(value) : "Choisir"}</Text>
+        <Text className={`text-[14px] font-semibold ${value ? "text-[#075a51]" : "text-[#5b6e67]"}`}>{value ? formatIsoDate(value) : "Choisir"}</Text>
       </Pressable>
       {open && (
         <View className="mb-2">
@@ -27,7 +27,7 @@ export function DateField({ label, value, onChange, maximumDate = new Date() }: 
               onDateSelected={(date) => { if (!date) return; haptic.select(); onChange(toIsoDate(date)); setOpen(false); }}
             />
           </Host>
-          {value ? <Pressable accessibilityRole="button" onPress={() => { onChange(null); setOpen(false); }} className="items-center py-2"><Text className="text-[14px] font-semibold text-[#667a73]">Effacer la date</Text></Pressable> : null}
+          {value ? <Pressable accessibilityRole="button" onPress={() => { onChange(null); setOpen(false); }} className="items-center py-2"><Text className="text-[14px] font-semibold text-[#5b6e67]">Effacer la date</Text></Pressable> : null}
         </View>
       )}
     </View>

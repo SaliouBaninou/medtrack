@@ -77,7 +77,7 @@ export function DoctorInvitationCard() {
         </View>
         <View className="flex-1">
           <Text className="text-base font-extrabold text-[#18352f]">Associer mon médecin</Text>
-          <Text className="mt-1 text-xs leading-[18px] text-[#82928c]">Saisissez le code d’invitation remis par votre médecin.</Text>
+          <Text className="mt-1 text-xs leading-[18px] text-[#5b6e67]">Saisissez le code d’invitation remis par votre médecin.</Text>
         </View>
       </View>
 
@@ -120,7 +120,7 @@ export function DoctorInvitationCard() {
           </>
         )}
       </Pressable>
-      <Text className="mt-3 text-center text-[11px] leading-[17px] text-[#91a19b]">Le code est personnel, valable 7 jours et utilisable une seule fois.</Text>
+      <Text className="mt-3 text-center text-[12px] leading-[17px] text-[#5b6e67]">Le code est personnel, valable 7 jours et utilisable une seule fois.</Text>
     </View>
   );
 }

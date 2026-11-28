@@ -99,7 +99,7 @@ export default function DoseResponseScreen() {
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#667a73]">{time ? `Prise de ${time}` : "Prise"}</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">{time ? `Prise de ${time}` : "Prise"}</Text>
             <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">{done ? "Réponse enregistrée" : "Avez-vous pris votre traitement ?"}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
@@ -107,7 +107,7 @@ export default function DoseResponseScreen() {
           </Pressable>
         </View>
 
-        {loading ? <LoadingState label="Chargement…" />
+        {loading ? <LoadingState label="Chargement de la prise…" rows={2} />
           : done ? (
             <View className="mt-6 items-center rounded-[22px] bg-white p-6" style={cardShadow}>
               <IconTile name={{ ios: "checkmark", android: "check", web: "check" }} size={60} />
@@ -134,7 +134,7 @@ export default function DoseResponseScreen() {
                       <IconTile name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={40} />
                       <View className="flex-1">
                         <Text className="text-[16px] font-bold text-[#13302a]">{dose.medication.brandName}</Text>
-                        <Text className="text-[13px] text-[#667a73]">{doseLabel(dose)}{dose.instructions ? ` · ${dose.instructions}` : ""}</Text>
+                        <Text className="text-[13px] text-[#5b6e67]">{doseLabel(dose)}{dose.instructions ? ` · ${dose.instructions}` : ""}</Text>
                       </View>
                       {!open ? <Pill tone={statusTone[dose.status]} label={dose.status === "PENDING" ? "Trop tôt" : statusLabels[dose.status]} /> : null}
                     </View>
@@ -146,7 +146,7 @@ export default function DoseResponseScreen() {
                       </View>
                       {choice.type === "NOT_TAKEN" && (
                         <View className="mt-4">
-                          <Text className="mb-2.5 text-[14px] font-semibold text-[#13302a]">Pourquoi ? <Text className="font-normal text-[#667a73]">Plusieurs choix possibles.</Text></Text>
+                          <Text className="mb-2.5 text-[14px] font-semibold text-[#13302a]">Pourquoi ? <Text className="font-normal text-[#5b6e67]">Plusieurs choix possibles.</Text></Text>
                           <View className="flex-row flex-wrap gap-2">
                             {reasonCodes.map((code) => {
                               const selected = choice.reasons.includes(code);
@@ -174,7 +174,7 @@ export default function DoseResponseScreen() {
               {answerable.length > 0 && (
                 <View className="mt-6">
                   <Button title="Envoyer ma réponse" icon={{ ios: "paperplane.fill", android: "send", web: "send" }} loading={saving} disabled={invalid} onPress={() => void submit(answerable, choices)} />
-                  {invalid ? <Text className="mt-2 text-center text-[12px] text-[#94a59f]">Choisissez au moins un motif pour chaque médicament non pris.</Text> : null}
+                  {invalid ? <Text className="mt-2 text-center text-[12px] text-[#5b6e67]">Choisissez au moins un motif pour chaque médicament non pris.</Text> : null}
                 </View>
               )}
             </>

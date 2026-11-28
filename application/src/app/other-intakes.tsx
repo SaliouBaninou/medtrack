@@ -91,7 +91,7 @@ export default function OtherIntakesScreen() {
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#667a73]">En plus de mes ordonnances</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">En plus de mes ordonnances</Text>
             <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">Ce que je prends en plus</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
@@ -121,7 +121,7 @@ export default function OtherIntakesScreen() {
             <View className="mb-4"><Notice tone={result.attention ? "danger" : "primary"} icon={result.attention ? { ios: "exclamationmark.triangle.fill", android: "warning", web: "warning" } : { ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}>{result.message}</Notice></View>
           ) : null}
 
-          <Text className="mb-2 text-[13px] font-semibold text-[#667a73]">Qu’est-ce que c’est ?</Text>
+          <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Qu’est-ce que c’est ?</Text>
           <View className="flex-row flex-wrap gap-2">
             {CATEGORIES.map((item) => {
               const selected = item === category;
@@ -132,7 +132,7 @@ export default function OtherIntakesScreen() {
               </Pressable>;
             })}
           </View>
-          <Text className="mt-2 text-[12px] text-[#667a73]">{categoryHints[category]}</Text>
+          <Text className="mt-2 text-[12px] text-[#5b6e67]">{categoryHints[category]}</Text>
 
           <TextInput value={name} onChangeText={(value) => { setName(value); setPicked(null); setResult(null); }} maxLength={255} autoCorrect={false}
             placeholder={category === "SELF_MEDICATION" ? "Nom du médicament" : "Nom du produit"} placeholderTextColor={colors.faint} accessibilityLabel="Nom"
@@ -151,7 +151,7 @@ export default function OtherIntakesScreen() {
             </View>
           ) : null}
 
-          <Text className="mb-2 mt-4 text-[13px] font-semibold text-[#667a73]">À quelle fréquence ?</Text>
+          <Text className="mb-2 mt-4 text-[13px] font-semibold text-[#5b6e67]">À quelle fréquence ?</Text>
           <Segmented<IntakeFrequency> accessibilityLabel="Fréquence" value={frequency} onChange={setFrequency}
             options={[{ value: "DAILY", label: "Chaque jour" }, { value: "WEEKLY", label: "Chaque semaine" }, { value: "OCCASIONAL", label: "Parfois" }]} />
 

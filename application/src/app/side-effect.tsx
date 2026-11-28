@@ -77,7 +77,7 @@ export default function SideEffectScreen() {
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#667a73]">Effet indésirable</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Effet indésirable</Text>
             <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">{done ? "Déclaration envoyée" : "Que ressentez-vous ?"}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
@@ -93,13 +93,13 @@ export default function SideEffectScreen() {
           <View className="mt-5 items-center rounded-[22px] bg-white p-6" style={cardShadow}>
             <IconTile name={{ ios: "checkmark", android: "check", web: "check" }} size={60} />
             <Text className="mt-4 text-center text-[16px] font-bold text-[#13302a]">Votre médecin a été prévenu.</Text>
-            <Text className="mt-1 text-center text-[14px] text-[#667a73]">N’arrêtez pas votre traitement sans son avis.</Text>
+            <Text className="mt-1 text-center text-[14px] text-[#5b6e67]">N’arrêtez pas votre traitement sans son avis.</Text>
             <View className="mt-5 w-full"><Button title="Fermer" onPress={() => router.back()} /></View>
           </View>
         ) : (
           <View className="mt-5 rounded-[22px] bg-white p-4" style={cardShadow}>
             {!doseId && medications.length > 0 && <>
-              <Text className="mb-2 text-[13px] font-semibold text-[#667a73]">Médicament concerné</Text>
+              <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Médicament concerné</Text>
               <View className="mb-4 flex-row flex-wrap gap-2">
                 {[{ id: "", name: "Je ne sais pas" }, ...medications].map((item) => {
                   const selected = (medicationId ?? "") === item.id;
@@ -111,7 +111,7 @@ export default function SideEffectScreen() {
               </View>
             </>}
 
-            <Text className="mb-2 text-[13px] font-semibold text-[#667a73]">Gravité ressentie</Text>
+            <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Gravité ressentie</Text>
             <Segmented<Severity> accessibilityLabel="Gravité" value={severity} onChange={setSeverity}
               options={[{ value: "MILD", label: "Léger" }, { value: "MODERATE", label: "Modéré" }, { value: "SEVERE", label: "Sévère" }]} />
 

@@ -61,7 +61,7 @@ export default function DeleteAccountScreen() {
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#667a73]">Mes données</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Mes données</Text>
             <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">Supprimer mon compte</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
@@ -69,7 +69,7 @@ export default function DeleteAccountScreen() {
           </Pressable>
         </View>
 
-        <Text className="mb-2 mt-5 text-[13px] font-semibold text-[#667a73]">Ce qui est effacé</Text>
+        <Text className="mb-2 mt-5 text-[13px] font-semibold text-[#5b6e67]">Ce qui est effacé</Text>
         <ListGroup>
           <ListRow icon={{ ios: "person.crop.circle.badge.xmark", android: "person_off", web: "person_off" }} tone="danger" title="Votre identité"
             subtitle="Nom, e-mail, photo, téléphone, adresse, lieu de naissance, profession, situation familiale." />
@@ -78,7 +78,7 @@ export default function DeleteAccountScreen() {
           <ListRow icon={{ ios: "key.fill", android: "key", web: "key" }} tone="danger" title="Votre accès" subtitle="Mot de passe et connexions sur tous vos appareils." last />
         </ListGroup>
 
-        <Text className="mb-2 mt-5 text-[13px] font-semibold text-[#667a73]">Ce qui est conservé, sans votre identité</Text>
+        <Text className="mb-2 mt-5 text-[13px] font-semibold text-[#5b6e67]">Ce qui est conservé, sans votre identité</Text>
         <ListGroup footer="Votre établissement de santé doit conserver le dossier médical. Si vous aviez accepté les études, vos données anonymes peuvent y servir.">
           <ListRow icon={{ ios: "folder.fill", android: "folder", web: "folder" }} tone="indigo" title="Votre dossier médical"
             subtitle="Traitements, historique des prises, effets indésirables déclarés, sexe et année de naissance." last />

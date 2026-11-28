@@ -36,9 +36,9 @@ export function WeekCard({ daily, weekRate, today }: { daily: DaySummary[]; week
           return (
             <View key={day.date} className="items-center gap-1.5" accessible accessibilityLabel={`${shortDate(day.date)} : ${day.evaluated ? `${done} sur ${day.evaluated}` : "aucune prise évaluée"}`}>
               <View style={{ backgroundColor: tone.bg, borderWidth: day.date === today ? 2 : 0, borderColor: colors.primaryDark }} className="h-9 w-9 items-center justify-center rounded-full">
-                {tone.icon ? <Icon name={tone.icon} size={13} color={tone.fg} /> : day.evaluated ? <Text style={{ color: tone.fg }} className="text-[11px] font-bold">{done}/{day.evaluated}</Text> : null}
+                {tone.icon ? <Icon name={tone.icon} size={13} color={tone.fg} /> : day.evaluated ? <Text style={{ color: tone.fg }} className="text-[12px] font-bold">{done}/{day.evaluated}</Text> : null}
               </View>
-              <Text className={`text-[11px] font-semibold ${day.date === today ? "text-[#075a51]" : "text-[#94a59f]"}`}>{weekday(day.date)}</Text>
+              <Text className={`text-[12px] font-semibold ${day.date === today ? "text-[#075a51]" : "text-[#5b6e67]"}`}>{weekday(day.date)}</Text>
             </View>
           );
         })}
@@ -46,7 +46,7 @@ export function WeekCard({ daily, weekRate, today }: { daily: DaySummary[]; week
       {streak >= 2 ? (
         <View className="mt-3 flex-row items-center gap-1.5">
           <Icon name={{ ios: "flame.fill", android: "local_fire_department", web: "local_fire_department" }} size={13} color={colors.accent} />
-          <Text className="text-[13px] text-[#667a73]"><Text className="font-bold text-[#13302a]">{streak} jours</Text> d’affilée sans oubli</Text>
+          <Text className="text-[13px] text-[#5b6e67]"><Text className="font-bold text-[#13302a]">{streak} jours</Text> d’affilée sans oubli</Text>
         </View>
       ) : null}
     </Card>
@@ -69,11 +69,11 @@ export function TreatmentsSection({ lines, today }: { lines: TreatmentLine[]; to
           <View key={line.key} className="flex-row gap-3 pl-4">
             <View className="pt-3"><IconTile name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={32} /></View>
             <View className={`flex-1 py-3 pr-4 ${index === lines.length - 1 ? "" : "border-b border-[#e3ebe7]"}`}>
-              <Text className="text-[15px] font-semibold text-[#13302a]">{line.name}{line.detail ? <Text className="font-normal text-[#667a73]"> · {line.detail}</Text> : null}</Text>
+              <Text className="text-[15px] font-semibold text-[#13302a]">{line.name}{line.detail ? <Text className="font-normal text-[#5b6e67]"> · {line.detail}</Text> : null}</Text>
               <Text className="mt-0.5 text-[13px] text-[#13302a]">{line.dose} · {line.times.join(", ")}</Text>
               {line.arvLine ? <Text className="mt-1 text-[12px] font-semibold text-[#4c5ea3]">Traitement antirétroviral · {line.arvLine === 1 ? "1re" : `${line.arvLine}e`} ligne</Text> : null}
               {line.instructions ? <Text className="mt-1 text-[13px] leading-[18px] text-[#075a51]">{line.instructions}</Text> : null}
-              {end ? <Text className={`mt-1 text-[12px] ${left !== null && left <= 3 ? "font-semibold text-[#9a6514]" : "text-[#667a73]"}`}>{end}</Text> : null}
+              {end ? <Text className={`mt-1 text-[12px] ${left !== null && left <= 3 ? "font-semibold text-[#9a6514]" : "text-[#5b6e67]"}`}>{end}</Text> : null}
             </View>
           </View>
         );
@@ -94,8 +94,8 @@ export function DoctorNotesSection({ notes, today }: { notes: SideEffectNote[]; 
       {recent.map((note) => (
         <View key={note.id} className="rounded-[22px] bg-white p-4" style={cardShadow}>
           <View className="flex-row items-center justify-between gap-2">
-            <Text className="flex-1 text-[13px] font-semibold text-[#667a73]" numberOfLines={1}>{note.medicationName ?? "Effet indésirable"} · {shortDate(note.createdAt)}</Text>
-            <Text className={`text-[12px] font-bold ${note.status === "REVIEWED" ? "text-[#0a7a6a]" : "text-[#94a59f]"}`}>{note.status === "REVIEWED" ? "Lu par votre médecin" : "Pas encore lu"}</Text>
+            <Text className="flex-1 text-[13px] font-semibold text-[#5b6e67]" numberOfLines={1}>{note.medicationName ?? "Effet indésirable"} · {shortDate(note.createdAt)}</Text>
+            <Text className={`text-[12px] font-bold ${note.status === "REVIEWED" ? "text-[#0a7a6a]" : "text-[#5b6e67]"}`}>{note.status === "REVIEWED" ? "Lu par votre médecin" : "Pas encore lu"}</Text>
           </View>
           <Text className="mt-1 text-[14px] leading-[19px] text-[#13302a]" numberOfLines={2}>{note.description}</Text>
           {note.doctorNote ? (
@@ -124,7 +124,7 @@ export function OtherIntakesCard({ intakes }: { intakes: OtherIntakeSummary[] })
       <IconTile name={flagged ? { ios: "exclamationmark.triangle.fill", android: "warning", web: "warning" } : { ios: "leaf.fill", android: "eco", web: "eco" }} tone={flagged ? "danger" : "primary"} size={40} />
       <View className="flex-1">
         <Text className="text-[15px] font-semibold text-[#13302a]">Ce que je prends en plus</Text>
-        <Text className={`mt-0.5 text-[13px] ${flagged ? "font-semibold text-[#b42318]" : "text-[#667a73]"}`} numberOfLines={2}>{subtitle}</Text>
+        <Text className={`mt-0.5 text-[13px] ${flagged ? "font-semibold text-[#b42318]" : "text-[#5b6e67]"}`} numberOfLines={2}>{subtitle}</Text>
       </View>
       <Icon name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={13} color={colors.faint} />
     </Pressable>

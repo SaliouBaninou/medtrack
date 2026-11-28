@@ -48,11 +48,11 @@ export default function ConsentScreen() {
     <SafeAreaView className="flex-1 bg-[#f4f8f6]">
       <ScrollView contentContainerClassName="px-5 pb-10 pt-6">
         <View className="mx-auto w-full max-w-[560px]">
-          <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#667a73]">Vos données</Text>
+          <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Vos données</Text>
           <Text className="mt-1 text-[28px] font-extrabold leading-9 tracking-[-0.6px] text-[#18352f]">Votre consentement</Text>
           <Text className="mt-2 text-[14px] leading-5 text-[#71827c]">Deux accords distincts : le premier est nécessaire pour utiliser MedTrack, le second est libre.</Text>
 
-          {!state && !loadError ? <LoadingState label="Chargement…" /> : null}
+          {!state && !loadError ? <LoadingState label="Chargement du texte de consentement…" rows={2} /> : null}
           {loadError ? <ErrorState message={loadError} onRetry={() => void load()} /> : null}
           {state ? <>
             {state.outdated ? <View className="mt-5"><Notice tone="accent" icon={{ ios: "doc.text.fill", android: "description", web: "description" }}>Le texte a été mis à jour depuis votre dernier accord. Relisez-le puis confirmez.</Notice></View> : null}
@@ -63,7 +63,7 @@ export default function ConsentScreen() {
             <View className="mt-5">
               <Button title="Confirmer mes choix" loading={saving} disabled={!care} onPress={() => void submit()} />
             </View>
-            {!care ? <Text className="mt-3 text-center text-[12px] text-[#667a73]">Activez « {state.texts.CARE.title} » pour continuer.</Text> : null}
+            {!care ? <Text className="mt-3 text-center text-[12px] text-[#5b6e67]">Activez « {state.texts.CARE.title} » pour continuer.</Text> : null}
           </> : null}
         </View>
       </ScrollView>

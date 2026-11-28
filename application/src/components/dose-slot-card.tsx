@@ -40,7 +40,7 @@ export function DoseSlotCard({ slot, dateLabel, onAnswered }: { slot: DoseSlot; 
         </View>
         <View className="flex-1">
           <Text className="text-[15px] font-bold text-[#13302a]">{slot.doses.length > 1 ? `${slot.doses.length} médicaments` : slot.doses[0]?.medication.brandName}</Text>
-          <Text className="mt-0.5 text-[13px] capitalize text-[#667a73]">{dateLabel ?? (allDone ? "Renseigné" : upcoming ? "À venir" : "C’est l’heure")}</Text>
+          <Text className="mt-0.5 text-[13px] capitalize text-[#5b6e67]">{dateLabel ?? (allDone ? "Renseigné" : upcoming ? "À venir" : "C’est l’heure")}</Text>
         </View>
         {allDone ? <Icon name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }} size={22} color={colors.primary} /> : null}
       </View>
@@ -66,11 +66,11 @@ function DoseLine({ dose }: { dose: Dose }) {
       <IconTile name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={30} tone={statusTone[dose.status] === "neutral" ? "neutral" : "primary"} />
       <View className="flex-1">
         <Text className="text-[14px] font-semibold text-[#13302a]">{dose.medication.brandName}</Text>
-        <Text className="text-[12px] text-[#667a73]">{doseLabel(dose)}{dose.instructions ? ` · ${dose.instructions}` : ""}</Text>
+        <Text className="text-[12px] text-[#5b6e67]">{doseLabel(dose)}{dose.instructions ? ` · ${dose.instructions}` : ""}</Text>
       </View>
       <View className="items-end gap-1">
         <Pill tone={statusTone[dose.status]} label={`${statusLabels[dose.status]}${dose.status === "TAKEN_LATE" && dose.delayMinutes ? ` · +${dose.delayMinutes} min` : ""}`} />
-        {dose.pendingSync ? <View className="flex-row items-center gap-1"><Icon name={{ ios: "icloud.and.arrow.up", android: "cloud_upload", web: "cloud_upload" }} size={11} color={colors.faint} /><Text className="text-[11px] text-[#94a59f]">À envoyer</Text></View> : null}
+        {dose.pendingSync ? <View className="flex-row items-center gap-1"><Icon name={{ ios: "icloud.and.arrow.up", android: "cloud_upload", web: "cloud_upload" }} size={12} color={colors.muted} /><Text className="text-[12px] text-[#5b6e67]">À envoyer</Text></View> : null}
       </View>
     </View>
   );

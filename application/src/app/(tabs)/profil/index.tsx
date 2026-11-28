@@ -12,6 +12,7 @@ import { colors } from "../../../components/ui/theme";
 import { Columns } from "../../../components/ui/responsive";
 import { haptic } from "../../../components/ui/haptics";
 import { ListGroup, ListRow, Notice, Screen, SectionHeader, cardShadow } from "../../../components/ui/primitives";
+import { useCareTeam } from "../../../lib/care-team";
 
 const initials = (name?: string | null, email?: string | null) =>
   (name?.trim() || email?.trim() || "M").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
@@ -31,6 +32,7 @@ export default function ProfileScreen() {
   const [consents, setConsents] = useState<ConsentState | null>(null);
   const [savingConsent, setSavingConsent] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const team = useCareTeam();
 
   useFocusEffect(useCallback(() => {
     void getAlarmPermission().then(setPermission);
@@ -114,7 +116,7 @@ export default function ProfileScreen() {
               : <Text className="text-[28px] font-bold text-white">{initials(user?.name, user?.email)}</Text>}
           </View>
           <Text className="mt-3 text-[20px] font-bold text-[#13302a]">{user?.name || "Utilisateur MedTrack"}</Text>
-          <Text className="mt-0.5 text-[14px] text-[#667a73]">{user?.email}</Text>
+          <Text className="mt-0.5 text-[14px] text-[#5b6e67]">{user?.email}</Text>
         </View>
 
         <SectionHeader title="Rappels" />
@@ -141,7 +143,8 @@ export default function ProfileScreen() {
         <SectionHeader title="Compte" />
         <ListGroup>
           <ListRow icon={{ ios: "person.fill", android: "person", web: "person" }} title="Nom" value={user?.name || "Non renseigné"} />
-          <ListRow icon={{ ios: "envelope.fill", android: "mail", web: "mail" }} tone="indigo" title="E-mail" value={user?.email || "Non renseigné"} last />
+          <ListRow icon={{ ios: "envelope.fill", android: "mail", web: "mail" }} tone="indigo" title="E-mail" value={user?.email || "Non renseigné"} last={!team} />
+          {team ? <ListRow icon={{ ios: "person.text.rectangle", android: "badge", web: "badge" }} title="Code MedTrack" value={team.code} last /> : null}
         </ListGroup>
 
         <View className="mt-6">
@@ -153,7 +156,7 @@ export default function ProfileScreen() {
         {error ? <View className="mt-3"><Notice tone="danger" icon={{ ios: "xmark.octagon.fill", android: "error", web: "error" }}>{error}</Notice></View> : null}
       </>} />
 
-      <Text className="mt-6 text-center text-[12px] text-[#94a59f]">Vos données de santé sont protégées et confidentielles.</Text>
+      <Text className="mt-6 text-center text-[12px] text-[#5b6e67]">Vos données de santé sont protégées et confidentielles.</Text>
     </Screen>
   );
 }

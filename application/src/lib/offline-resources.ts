@@ -13,6 +13,7 @@ export const resourcePaths = {
   hivLabs: (patientId: string) => `patients/${patientId}/hiv-labs`,
   appointments: (patientId: string) => `patients/${patientId}/appointments`,
   consents: () => "patients/me/consents",
+  careTeam: () => "patients/me/care-team",
 } as const;
 
 /**
@@ -28,4 +29,5 @@ export const warmOfflineCache = (patientId: string) => Promise.allSettled([
   cachedGet(resourcePaths.hivLabs(patientId)),
   cachedGet(resourcePaths.appointments(patientId)),
   cachedGet(resourcePaths.consents()),
+  cachedGet(resourcePaths.careTeam()),
 ]);

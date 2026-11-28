@@ -1,12 +1,13 @@
 import { useCallback, useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Segmented } from "../../../components/native/segmented";
 import { DoseSlotCard } from "../../../components/dose-slot-card";
 import { SyncBanner } from "../../../components/sync-banner";
 import { haptic } from "../../../components/ui/haptics";
 import { Columns, useResponsive } from "../../../components/ui/responsive";
-import { Button, EmptyState, ErrorState, LoadingState, Notice, Screen, SectionHeader } from "../../../components/ui/primitives";
+import { Button, EmptyState, ErrorState, IconTile, LoadingState, Notice, Screen, SectionHeader, cardShadow, type IconName } from "../../../components/ui/primitives";
+import type { Tone } from "../../../components/ui/theme";
 import { getAlarmPermission, requestAlarmPermission, rescheduleDoseAlarms, type AlarmPermission } from "../../../lib/dose-alarms";
 import { groupBySlot, isAnswerable } from "../../../lib/doses";
 import { dayLabel, todayIn, usePlanning } from "../../../lib/use-planning";
@@ -59,7 +60,7 @@ export default function TreatmentScreen() {
           <View key={slot.scheduledAt} className={`flex-row gap-4 px-4 py-3.5 ${index < list.length - 1 ? "border-b border-[#e3ebe7]" : ""}`}>
             <Text className="w-12 text-[15px] font-bold text-[#0a7a6a]" style={{ fontVariant: ["tabular-nums"] }}>{slot.localTime}</Text>
             <View className="flex-1 gap-0.5">
-              {slot.doses.map((dose) => <Text key={dose.id} className="text-[14px] text-[#13302a]">{dose.medication.brandName} <Text className="text-[#667a73]">· {dose.doseQuantity} {dose.doseUnit}</Text></Text>)}
+              {slot.doses.map((dose) => <Text key={dose.id} className="text-[14px] text-[#13302a]">{dose.medication.brandName} <Text className="text-[#5b6e67]">· {dose.doseQuantity} {dose.doseUnit}</Text></Text>)}
             </View>
           </View>
         ))}
@@ -81,6 +82,12 @@ export default function TreatmentScreen() {
         </View>
       ) : null}
 
+      {/* Raccourcis toujours visibles, avant la liste des prises (avant : en bas de l'écran, faciles à manquer). */}
+      <View className="mb-4 flex-row gap-3">
+        {doses.length > 0 ? <QuickAction icon={{ ios: "exclamationmark.bubble.fill", android: "report", web: "report" }} tone="danger" title="Effet indésirable" subtitle="Le signaler à mon médecin" onPress={() => router.push("/side-effect")} /> : null}
+        <QuickAction icon={{ ios: "leaf.fill", android: "eco", web: "eco" }} tone="primary" title="Je prends en plus" subtitle="Plantes, automédication…" onPress={() => router.push("/other-intakes")} />
+      </View>
+
       {/* Tablette : aujourd'hui et les 7 prochains jours côte à côte, sans sélecteur. */}
       {!twoColumns ? (
         <Segmented<View_> accessibilityLabel="Période" value={view} onChange={setView}
@@ -94,14 +101,20 @@ export default function TreatmentScreen() {
           : doses.length === 0 ? <View className="mt-4"><EmptyState icon={{ ios: "pills.fill", android: "medication", web: "medication" }} title="Aucune prise prévue" message="Quand votre médecin vous prescrira un traitement, vos prises et leurs rappels apparaîtront ici." /></View>
             : twoColumns ? <Columns left={todayContent} right={<><SectionHeader title="7 prochains jours" />{upcomingContent}</>} />
               : view === "today" ? todayContent : upcomingContent}
-      {doses.length > 0 && (
-        <View className="mt-8 w-full max-w-[420px] self-center">
-          <Button title="Signaler un effet indésirable" variant="secondary" icon={{ ios: "exclamationmark.bubble", android: "report", web: "report" }} onPress={() => router.push("/side-effect")} />
-        </View>
-      )}
-      <View className={`${doses.length > 0 ? "mt-3" : "mt-8"} w-full max-w-[420px] self-center`}>
-        <Button title="Ce que je prends en plus" variant="secondary" icon={{ ios: "leaf.fill", android: "eco", web: "eco" }} onPress={() => router.push("/other-intakes")} />
-      </View>
     </Screen>
+  );
+}
+
+/** Raccourci en tuile : grande zone tactile, titre et précision courte. */
+function QuickAction({ icon, tone, title, subtitle, onPress }: { icon: IconName; tone: Tone; title: string; subtitle: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title} : ${subtitle}`} onPress={() => { haptic.tap(); onPress(); }} android_ripple={{ color: "#e2f3ec" }}
+      className="min-h-[96px] flex-1 justify-between rounded-[20px] bg-white p-3.5 active:bg-[#f2f6f4]" style={cardShadow}>
+      <IconTile name={icon} tone={tone} size={34} />
+      <View className="mt-2">
+        <Text className="text-[15px] font-bold text-[#13302a]">{title}</Text>
+        <Text className="mt-0.5 text-[12px] leading-[16px] text-[#5b6e67]">{subtitle}</Text>
+      </View>
+    </Pressable>
   );
 }

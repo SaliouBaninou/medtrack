@@ -10,7 +10,7 @@ export function Segmented<T extends string>({ options, value, onChange, accessib
         return (
           <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => onChange(option.value)}
             className={`flex-1 items-center rounded-[9px] py-2 ${selected ? "bg-white" : ""}`}>
-            <Text className={`text-[13px] font-semibold ${selected ? "text-[#13302a]" : "text-[#667a73]"}`}>{option.label}</Text>
+            <Text className={`text-[13px] font-semibold ${selected ? "text-[#13302a]" : "text-[#5b6e67]"}`}>{option.label}</Text>
           </Pressable>
         );
       })}

@@ -26,7 +26,7 @@ export function ConsentChoices({ texts, care, research, onCareChange, onResearch
           <View className="flex-row items-center gap-3">
             <View className="flex-1">
               <Text className="text-[15px] font-bold text-[#13302a]">{text.title}</Text>
-              <Text className={`mt-0.5 text-[12px] font-semibold ${text.required ? "text-[#b54708]" : "text-[#667a73]"}`}>{text.required ? "Obligatoire" : "Facultatif · modifiable à tout moment"}</Text>
+              <Text className={`mt-0.5 text-[12px] font-semibold ${text.required ? "text-[#b54708]" : "text-[#5b6e67]"}`}>{text.required ? "Obligatoire" : "Facultatif · modifiable à tout moment"}</Text>
             </View>
             <Switch value={value} accessibilityLabel={text.title} trackColor={{ true: colors.primary, false: "#d5ddd9" }}
               onValueChange={(next) => { haptic.select(); onChange(next); }} />

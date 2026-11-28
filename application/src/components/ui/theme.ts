@@ -6,8 +6,8 @@ export const colors = {
   background: "#f2f6f4",
   card: "#ffffff",
   ink: "#13302a",
-  muted: "#667a73",
-  faint: "#94a59f",
+  muted: "#5b6e67",
+  faint: "#7d8f88",
   separator: "#e3ebe7",
   primary: "#0a7a6a",
   primaryDark: "#075a51",
@@ -26,7 +26,7 @@ export type Tone = "primary" | "accent" | "indigo" | "danger" | "neutral";
 
 export const tones: Record<Tone, { fg: string; bg: string }> = {
   primary: { fg: colors.primary, bg: colors.primarySoft },
-  accent: { fg: colors.accent, bg: colors.accentSoft },
+  accent: { fg: "#8a5a10", bg: colors.accentSoft },
   indigo: { fg: colors.indigo, bg: colors.indigoSoft },
   danger: { fg: colors.danger, bg: colors.dangerSoft },
   neutral: { fg: colors.muted, bg: "#eef2f0" },

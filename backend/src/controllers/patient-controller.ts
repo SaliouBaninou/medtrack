@@ -198,6 +198,31 @@ export const getMyPatient = async (
   }
 };
 
+/**
+ * Mon équipe de soins (application patient) : code MedTrack, établissement, médecin et psychologue reliés.
+ * Uniquement des noms et coordonnées de l'établissement : ni téléphone personnel des soignants, ni statut de suivi.
+ */
+export const getMyCareTeam = async (_req: Request, res: Response<unknown, Partial<AuthenticatedLocals>>) => {
+  try {
+    const [profile] = await db.select({ id: patient.id, code: patient.code, fileNumber: patient.fileNumber, etablissementId: patient.etablissementId, doctorId: patient.doctorId, psychologistId: patient.psychologistId })
+      .from(patient).where(eq(patient.userId, res.locals.user!.id)).limit(1);
+    if (!profile) return res.status(404).json({ success: false, code: "PATIENT_PROFILE_MISSING", message: "Aucun profil patient n'est associé à ce compte." });
+    const [hospital] = profile.etablissementId
+      ? await db.select({ name: etablissement.name, city: etablissement.city, address: etablissement.address, phone: etablissement.phone }).from(etablissement).where(eq(etablissement.id, profile.etablissementId)).limit(1)
+      : [];
+    const [treating] = profile.doctorId
+      ? await db.select({ name: user.name, specialty: doctor.specialty, department: doctor.department }).from(doctor).innerJoin(user, eq(doctor.userId, user.id)).where(eq(doctor.id, profile.doctorId)).limit(1)
+      : [];
+    const [psy] = profile.psychologistId
+      ? await db.select({ name: user.name, title: psychologist.title }).from(psychologist).innerJoin(user, eq(psychologist.userId, user.id)).where(and(eq(psychologist.id, profile.psychologistId), eq(psychologist.status, "active"))).limit(1)
+      : [];
+    return res.status(200).json({ success: true, code: profile.code, fileNumber: profile.fileNumber, etablissement: hospital ?? null, doctor: treating ?? null, psychologist: psy ?? null });
+  } catch (error) {
+    console.error("Erreur lecture équipe de soins :", error);
+    return res.status(500).json({ success: false, message: "Impossible de charger votre équipe de soins." });
+  }
+};
+
 export const getPatients = async (
   _req: Request,
   res: Response<unknown, PatientLocals>,

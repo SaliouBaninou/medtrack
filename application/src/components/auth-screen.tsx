@@ -426,7 +426,7 @@ export function AuthScreen({ kind }: { kind: AuthKind }) {
               <>
                 <View className="mt-6 flex-row items-center gap-3">
                   <View className="h-px flex-1 bg-slate-200" />
-                  <Text className="text-[10px] font-bold tracking-[1px] text-slate-400">OU CONTINUER AVEC</Text>
+                  <Text className="text-[12px] font-bold tracking-[1px] text-slate-500">OU CONTINUER AVEC</Text>
                   <View className="h-px flex-1 bg-slate-200" />
                 </View>
                 <Pressable accessibilityRole="button" disabled={isSocialSubmitting} className="mt-3 min-h-[52px] items-center justify-center rounded-xl border border-slate-200 bg-white active:bg-slate-50 disabled:opacity-60" onPress={() => void signInWithGoogle()}>

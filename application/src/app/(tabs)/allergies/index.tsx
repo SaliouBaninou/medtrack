@@ -86,7 +86,7 @@ export default function AllergiesScreen() {
       <Columns left={<>
         <SectionHeader title="Nouvelle déclaration" />
         <View className="rounded-[22px] bg-white p-4" style={cardShadow}>
-          <Text className="mb-2 text-[13px] font-semibold text-[#667a73]">Type</Text>
+          <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Type</Text>
           <View className="flex-row flex-wrap gap-2">
             {categories.map((item) => {
               const selected = category === item.id;
@@ -116,7 +116,7 @@ export default function AllergiesScreen() {
 
         </>} right={<>
         <SectionHeader title={`Mes déclarations (${allergies.length})`} />
-        {loading ? <LoadingState label="Chargement…" />
+        {loading ? <LoadingState label="Chargement de vos déclarations…" rows={2} />
           : allergies.length ? (
             <ListGroup>
               {allergies.map((item, index) => (

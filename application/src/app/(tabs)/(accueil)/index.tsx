@@ -46,7 +46,7 @@ export default function HomeScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void reload("refresh")}>
       <SyncBanner fromCache={planning?.source === "cache"} />
-      <Text className="px-1 text-[15px] text-[#667a73]">{firstName ? `Bonjour ${firstName},` : "Bonjour,"} {planning ? <Text className="capitalize">{dayLabel(today)}</Text> : null}</Text>
+      <Text className="px-1 text-[15px] text-[#5b6e67]">{firstName ? `Bonjour ${firstName},` : "Bonjour,"} {planning ? <Text className="capitalize">{dayLabel(today)}</Text> : null}</Text>
 
       {/* Tablette : prochaine prise, journée et semaine à gauche ; rappels, traitements et retours du médecin à droite. */}
       <View className="mt-4">
@@ -87,7 +87,7 @@ export default function HomeScreen() {
               </ProgressRing>
               <View className="flex-1">
                 <Text className="text-[16px] font-bold text-[#13302a]">Aujourd’hui</Text>
-                <Text className="mt-1 text-[13px] leading-[18px] text-[#667a73]">{taken} prise{taken > 1 ? "s" : ""} effectuée{taken > 1 ? "s" : ""}{toAnswer.length ? ` · ${toAnswer.length} à renseigner` : ""}</Text>
+                <Text className="mt-1 text-[13px] leading-[18px] text-[#5b6e67]">{taken} prise{taken > 1 ? "s" : ""} effectuée{taken > 1 ? "s" : ""}{toAnswer.length ? ` · ${toAnswer.length} à renseigner` : ""}</Text>
               </View>
             </View>
           </Card>
@@ -149,7 +149,7 @@ function ReminderRow({ slot, now, last, dateLabel }: { slot: DoseSlot; now: numb
         <Text className="w-[52px] text-[16px] font-bold text-[#13302a]" style={{ fontVariant: ["tabular-nums"] }}>{slot.localTime}</Text>
         <View className="flex-1">
           <Text className="text-[14px] font-semibold text-[#13302a]" numberOfLines={1}>{slot.doses.map((dose) => dose.medication.brandName).join(", ")}</Text>
-          <Text className="mt-0.5 text-[12px] text-[#667a73]">{dateLabel ? `${dateLabel} · ` : ""}{state.label}{slot.doses.some((dose) => dose.pendingSync) ? " · à envoyer" : ""}</Text>
+          <Text className="mt-0.5 text-[12px] text-[#5b6e67]">{dateLabel ? `${dateLabel} · ` : ""}{state.label}{slot.doses.some((dose) => dose.pendingSync) ? " · à envoyer" : ""}</Text>
         </View>
         {due ? <Icon name={{ ios: "chevron.right", android: "chevron_right", web: "chevron_right" }} size={13} color={colors.faint} /> : null}
       </View>

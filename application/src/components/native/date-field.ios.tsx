@@ -22,7 +22,7 @@ export function DateField({ label, value, onChange, maximumDate = new Date() }: 
             />
           </Host>
           <Pressable accessibilityRole="button" accessibilityLabel="Effacer la date" hitSlop={10} onPress={() => onChange(null)}>
-            <Text className="text-[13px] font-semibold text-[#667a73]">Effacer</Text>
+            <Text className="text-[13px] font-semibold text-[#5b6e67]">Effacer</Text>
           </Pressable>
         </View>
       ) : (

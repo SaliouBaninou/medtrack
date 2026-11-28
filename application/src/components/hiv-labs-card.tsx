@@ -47,13 +47,13 @@ export function HivLabsCard() {
         <View className="flex-row gap-3">
           <IconTile name={{ ios: "testtube.2", android: "biotech", web: "biotech" }} tone={message.tone} size={44} />
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold text-[#667a73]">Charge virale · {dateLabel(viralLoad.latest.sampledOn)}</Text>
+            <Text className="text-[13px] font-semibold text-[#5b6e67]">Charge virale · {dateLabel(viralLoad.latest.sampledOn)}</Text>
             <Text className="mt-0.5 text-[18px] font-bold text-[#13302a]">{message.title}</Text>
-            {vlValue !== "Indétectable" ? <Text className="text-[13px] text-[#667a73]">{vlValue}</Text> : null}
+            {vlValue !== "Indétectable" ? <Text className="text-[13px] text-[#5b6e67]">{vlValue}</Text> : null}
             <Text className="mt-1 text-[14px] leading-[19px] text-[#13302a]">{message.text}</Text>
           </View>
         </View>
-      ) : <Text className="text-[14px] text-[#667a73]">Pas encore de charge virale enregistrée.</Text>}
+      ) : <Text className="text-[14px] text-[#5b6e67]">Pas encore de charge virale enregistrée.</Text>}
 
       {cd4.latest?.value != null ? (
         <View className="mt-4 flex-row items-center justify-between border-t border-[#e3ebe7] pt-3">

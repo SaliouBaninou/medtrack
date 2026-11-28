@@ -1,16 +1,17 @@
 import { Link } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { authClient } from "../lib/auth-client";
 
 export default function HomeScreen() {
   const { data: session } = authClient.useSession();
 
+  // Déjà connecté : la navigation racine redirige vers l'accueil ; on évite d'afficher un écran vide entre-temps.
   if (session?.user) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-white">
-        <Text className="text-3xl font-bold text-medtrack-900">Bonjour</Text>
+      <SafeAreaView className="flex-1 items-center justify-center bg-[#f5f8f7]">
+        <ActivityIndicator size="large" color="#0a7a6a" accessibilityLabel="Ouverture de votre espace" />
       </SafeAreaView>
     );
   }
@@ -32,7 +33,7 @@ export default function HomeScreen() {
             <View className="absolute -right-[35px] -top-10 h-[155px] w-[155px] rounded-full border border-white/15" />
             <View className="mb-5 flex-row items-center gap-2 self-start rounded-full bg-white/10 px-3 py-2">
               <View className="h-1.5 w-1.5 rounded-full bg-[#7fe0b3]" />
-              <Text className="text-[9px] font-extrabold tracking-[1.3px] text-medtrack-100">VOTRE ESPACE SANTÉ</Text>
+              <Text className="text-[12px] font-extrabold tracking-[1px] text-medtrack-100">VOTRE ESPACE SANTÉ</Text>
             </View>
             <View className="mb-1 flex-row items-center gap-1.5">
               <Text className="text-[15px] font-semibold text-medtrack-300">Bonjour</Text>
@@ -51,7 +52,7 @@ export default function HomeScreen() {
 
           <View className="mb-4 mt-7">
             <Text className="text-[19px] font-extrabold tracking-[-0.3px] text-[#1a332e]">Prêt à commencer ?</Text>
-            <Text className="mt-1 text-xs text-[#8a9893]">Rejoignez MedTrack et prenez soin de votre santé.</Text>
+            <Text className="mt-1 text-xs text-[#5b6e67]">Rejoignez MedTrack et prenez soin de votre santé.</Text>
           </View>
 
           <Link href="/auth/sign-in" asChild>
@@ -65,7 +66,7 @@ export default function HomeScreen() {
 
           <View className="flex-row items-center justify-center gap-2 px-2.5 pt-5">
             <SymbolView name={{ ios: "lock.shield", android: "shield_lock", web: "shield_lock" }} size={15} tintColor="#0b776a" />
-            <Text className="shrink text-center text-[11px] text-[#899791]">
+            <Text className="shrink text-center text-[12px] text-[#5b6e67]">
               Vos informations de santé sont protégées et confidentielles.
             </Text>
           </View>

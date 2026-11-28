@@ -13,7 +13,7 @@ import {
 import {
   createPatient,
   deletePatient,
-  getMyPatient,
+  getMyCareTeam, getMyPatient,
   getPatient,
   getPatients,
   updatePatient,
@@ -131,6 +131,7 @@ router.post("/patients/invitations/accept", requireAuthentication, requireRole("
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get("/patients/me", requireAuthentication, requireRole("patient"), getMyPatient);
+router.get("/patients/me/care-team", requireAuthentication, requireRole("patient"), getMyCareTeam);
 
 
 /**
