@@ -465,9 +465,11 @@ export default function Etablissements() {
   const [searchInput, setSearchInput] = React.useState(search)
 
   // Synchronisation locale si le paramètre search dans l'URL change
-  React.useEffect(() => {
+  const [syncedSearch, setSyncedSearch] = React.useState(search)
+  if (search !== syncedSearch) {
+    setSyncedSearch(search)
     setSearchInput(search)
-  }, [search])
+  }
 
   // Debounce de la saisie utilisateur vers l'URL via nuqs (350ms)
   React.useEffect(() => {
@@ -487,7 +489,7 @@ export default function Etablissements() {
     search: search || undefined,
   })
 
-  const rawEtablissements = data?.etablissements ?? []
+  const rawEtablissements = React.useMemo(() => data?.etablissements ?? [], [data?.etablissements])
   const pagination = data?.pagination
 
   // Filtrage local supplémentaire pour le logo & tri

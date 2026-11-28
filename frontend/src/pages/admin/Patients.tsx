@@ -39,7 +39,9 @@ export default function Patients() {
   const [search, setSearch] = useQueryState("search", parseAsString.withDefault(""))
   const [page, setPage] = useQueryState("page", parseAsInteger.withDefault(1))
   const [searchInput, setSearchInput] = React.useState(search)
-  React.useEffect(() => setSearchInput(search), [search])
+  // L'URL a changé sans passer par la saisie (retour arrière, lien) : le champ suit.
+  const [syncedSearch, setSyncedSearch] = React.useState(search)
+  if (search !== syncedSearch) { setSyncedSearch(search); setSearchInput(search) }
   React.useEffect(() => { const timer = setTimeout(() => { if (searchInput !== search) { void setSearch(searchInput.trim() || null); void setPage(1) } }, 350); return () => clearTimeout(timer) }, [searchInput, search, setSearch, setPage])
   const limit = 10
   const query = usePatients(page, limit, search)

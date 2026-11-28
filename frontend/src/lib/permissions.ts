@@ -17,7 +17,9 @@ export const superadminRole = accessControl.newRole({
   etablissement: ["create", "read", "update", "delete"],
 });
 
+// Doit rester identique à backend/src/lib/auth.ts.
 export const adminRole = accessControl.newRole({
+  user: ["set-role", "ban"],
   etablissement: ["create", "read", "update", "delete"],
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import { ArrowLeft, AtSign, BadgeCheck, CalendarDays, Camera, KeyRound, Loader2, Save, ShieldCheck, UserRound } from "lucide-react"
 import { Link } from "react-router"
 import { toast } from "sonner"
@@ -34,10 +34,14 @@ export default function MonProfil() {
   const [image, setImage] = useState("")
   const [isSaving, setIsSaving] = useState(false)
 
-  useEffect(() => {
-    setName(user?.name ?? "")
-    setImage(user?.image ?? "")
-  }, [user?.name, user?.image])
+  // Les champs reprennent les valeurs du compte quand la session les change (chargement, enregistrement).
+  const accountKey = `${user?.name ?? ""}\u0000${user?.image ?? ""}`
+  const [syncedKey, setSyncedKey] = useState<string | null>(null)
+  if (user && accountKey !== syncedKey) {
+    setSyncedKey(accountKey)
+    setName(user.name ?? "")
+    setImage(user.image ?? "")
+  }
 
   const hasChanges = name.trim() !== (user?.name ?? "") || image.trim() !== (user?.image ?? "")
 
