@@ -102,7 +102,7 @@ export default function MonProfil() {
           <p className="mt-1 text-sm text-muted-foreground">Consultez et modifiez les informations de votre compte.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" render={<Link to={`/auth/changer-mot-de-passe?email=${encodeURIComponent(user.email)}`} />}>
+          <Button variant="outline" size="sm" render={<Link to="/auth/changer-mot-de-passe" />}>
             <KeyRound className="size-4" /> Modifier le mot de passe
           </Button>
           <Badge variant="outline" className="gap-1.5 rounded-full px-3 py-1.5 capitalize">

@@ -19,7 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Badge } from "@/components/ui/badge"
-import { EllipsisVerticalIcon, CircleUserRoundIcon, BellIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react"
+import { EllipsisVerticalIcon, CircleUserRoundIcon, KeyRoundIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -51,9 +51,9 @@ export function NavUser({
   // Priorité à la session live Better Auth
   const currentUser = session?.user
   const name = currentUser?.name || initialUser?.name || "Administrateur"
-  const email = currentUser?.email || initialUser?.email || "admin@medtrack.sn"
+  const email = currentUser?.email || initialUser?.email || ""
   const avatar = currentUser?.image || initialUser?.avatar || ""
-  const role = (currentUser as { role?: string | null })?.role || "admin"
+  const role = (currentUser as { role?: string | null })?.role || "—"
 
   const handleSignOut = async () => {
     try {
@@ -141,9 +141,9 @@ export function NavUser({
                 <CircleUserRoundIcon className="size-4 text-muted-foreground" />
                 {profileLabel}
               </DropdownMenuItem>
-              <DropdownMenuItem className="cursor-pointer gap-2 text-xs">
-                <BellIcon className="size-4 text-muted-foreground" />
-                Notifications
+              <DropdownMenuItem className="cursor-pointer gap-2 text-xs" onClick={() => navigate("/auth/changer-mot-de-passe")}>
+                <KeyRoundIcon className="size-4 text-muted-foreground" />
+                Modifier le mot de passe
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

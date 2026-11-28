@@ -57,10 +57,10 @@ const router = createBrowserRouter([
       { path: "/auth/mot-de-passe-oublie", Component: ForgotPassword },
       { path: "/auth/verifier-code", Component: VerifyCode },
       { path: "/auth/nouveau-mot-de-passe", Component: ResetPassword },
-      { path: "/auth/changer-mot-de-passe", Component: ChangePassword },
       {
         element: <ProtectedRoute />,
         children: [
+          { path: "/auth/changer-mot-de-passe", Component: ChangePassword },
           {
             element: <DoctorRoute />,
             children: [{
