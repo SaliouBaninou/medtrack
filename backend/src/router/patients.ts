@@ -7,6 +7,8 @@ import {
   patientIdSchema,
   updatePatientSchema,
   acceptPatientInvitationSchema,
+  patientAccessSchema,
+  registerPatientSchema,
 } from "../zod-schema/patients.js";
 import {
   createPatient,
@@ -19,6 +21,8 @@ import {
   unbanPatient,
   createPatientInvitation,
   acceptPatientInvitation,
+  registerPatient,
+  sendPatientAccess,
 } from "../controllers/patient-controller.js";
 
 const router = Router();
@@ -80,6 +84,9 @@ const router = Router();
 router.post("/patients", requireAuthentication, requireRole("patient"), validate({ body: createPatientSchema }), createPatient);
 
 router.post("/patients/invitations", requireAuthentication, requireRole("medecin"), createPatientInvitation);
+// Enregistrement direct par le médecin (patient sans smartphone) et envoi de l'accès à l'application.
+router.post("/patients/register", requireAuthentication, requireRole("medecin"), validate({ body: registerPatientSchema }), registerPatient);
+router.post("/patients/:id/access", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema, body: patientAccessSchema }), sendPatientAccess);
 router.post("/patients/invitations/accept", requireAuthentication, requireRole("patient"), validate({ body: acceptPatientInvitationSchema }), acceptPatientInvitation);
 
 /**

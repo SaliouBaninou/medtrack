@@ -87,12 +87,28 @@ export const createPatientSchema = z.object({
 // ===============================
 
 export const updatePatientSchema = createPatientSchema
-  .omit({ consents: true })
+  .omit({ consents: true, invitationCode: true })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message:
       "Au moins un champ doit être renseigné pour la mise à jour du patient",
   });
+
+// ===============================
+// ENREGISTREMENT PAR LE MÉDECIN (P2.2)
+// ===============================
+
+export const patientEmailSchema = z.string().trim().toLowerCase().max(255).pipe(z.email("Adresse e-mail invalide"));
+
+export const registerPatientSchema = createPatientSchema.omit({ invitationCode: true, consents: true }).extend({
+  name: z.string().trim().min(2, "Le nom doit contenir au moins 2 caractères").max(255),
+  // Facultatif : sans e-mail, le dossier existe mais le patient ne peut pas se connecter à l'application.
+  email: patientEmailSchema.optional(),
+  // Le médecin atteste avoir recueilli le consentement au suivi (obligatoire) ; les études restent facultatives.
+  consents: z.object({ version: z.string().trim().min(1).max(20), care: z.literal(true, "Le consentement du patient au suivi médical est obligatoire."), research: z.boolean() }).strict(),
+}).strict();
+
+export const patientAccessSchema = z.object({ email: patientEmailSchema.optional() }).strict();
 
 // ===============================
 // PATIENT ID
@@ -126,3 +142,4 @@ export type CreatePatientInput = z.infer<typeof createPatientSchema>;
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
 export type PatientIdInput = z.infer<typeof patientIdSchema>;
 export type PatientFilterInput = z.infer<typeof patientFilterSchema>;
+export type RegisterPatientInput = z.infer<typeof registerPatientSchema>;

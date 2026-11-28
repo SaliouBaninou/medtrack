@@ -106,3 +106,17 @@ export async function sendAccountInvitationEmail({
     expiry: "Ce lien reste valable tant que votre compte n’est pas activé. Le code reçu ensuite expire au bout de 10 minutes ; vous pouvez en redemander un.",
   });
 }
+
+/** Patient enregistré par son médecin : choisir un mot de passe, puis se connecter dans l'application mobile. */
+export async function sendPatientInvitationEmail({ to, name, doctorName, etablissementName }: { to: string; name: string; doctorName: string; etablissementName: string }) {
+  const frontendUrl = (process.env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/$/, "");
+  await sendMedTrackEmail({
+    to,
+    subject: "Votre accès au suivi MedTrack",
+    heading: `Bonjour ${escapeHtml(name)}`,
+    intro: `${escapeHtml(doctorName)} (${escapeHtml(etablissementName)}) a créé votre dossier de suivi sur MedTrack. Pour accéder à l’application mobile (rappels de prises, dossier, déclarations), choisissez votre mot de passe : ouvrez le lien ci-dessous, un code vous sera envoyé à cette adresse. Connectez-vous ensuite dans l’application MedTrack avec cette adresse e-mail.`,
+    actionLabel: "Choisir mon mot de passe",
+    actionUrl: `${frontendUrl}/auth/mot-de-passe-oublie?email=${encodeURIComponent(to)}`,
+    expiry: "Ce lien reste valable tant que votre accès n’est pas activé. Le code reçu ensuite expire au bout de 10 minutes ; vous pouvez en redemander un.",
+  });
+}

@@ -1,9 +1,12 @@
 import type { Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { and, count, eq, gt, ilike, inArray, isNull, or } from "drizzle-orm";
-import { createHash, randomBytes } from "node:crypto";
+import { and, count, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { doctor, hospitalAdmin, intern, patient, patientAssignment, patientInvitation, user } from "../db/schema.js";
+import { account as authAccount, doctor, etablissement, hospitalAdmin, intern, patient, patientAssignment, patientInvitation, user } from "../db/schema.js";
+import { sendPatientInvitationEmail } from "../resend/email.js";
+import { recordAudit } from "../services/audit.js";
+import { appAccessStatus, isPlaceholderEmail, placeholderEmail } from "../services/patient-registration.rules.js";
 import { auth } from "../lib/auth.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { CONSENT_VERSION, consentState } from "../services/consent.rules.js";
@@ -12,6 +15,7 @@ import type {
   CreatePatientInput,
   PatientFilterInput,
   PatientIdInput,
+  RegisterPatientInput,
   UpdatePatientInput,
 } from "../zod-schema/patients.js";
 
@@ -216,13 +220,18 @@ export const getPatients = async (
     const rows = await db.select({
       patient,
       user: { id: user.id, name: user.name, email: user.email, banned: user.banned, banReason: user.banReason },
+      // Moyen de connexion existant (mot de passe choisi ou compte Google) : l'accès à l'application est actif.
+      hasSignIn: sql<boolean>`EXISTS (SELECT 1 FROM ${authAccount} WHERE ${authAccount.userId} = ${user.id})`,
     })
       .from(patient).innerJoin(user, eq(patient.userId, user.id)).where(filters)
       .limit(limit).offset((page - 1) * limit).orderBy(user.name);
     const totalItems = Number(total?.total ?? 0);
     return res.status(200).json({
       success: true,
-      patients: rows.map(({ patient: profile, user: account }) => ({ ...profile, user: account, banned: account.banned, banReason: account.banReason })),
+      patients: rows.map(({ patient: profile, user: account, hasSignIn }) => ({
+        ...profile, user: { ...account, email: isPlaceholderEmail(account.email) ? null : account.email },
+        banned: account.banned, banReason: account.banReason, appAccess: appAccessStatus(account.email, Boolean(hasSignIn)),
+      })),
       pagination: { currentPage: page, perPage: limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
     });
   } catch (error) {
@@ -395,5 +404,97 @@ export const deletePatient = async (
   } catch (error) {
     console.error("Erreur suppression patient :", error);
     return res.status(500).json({ success: false, message: "Une erreur est survenue lors de la suppression du patient." });
+  }
+};
+
+/* ---------- Enregistrement d'un patient par son médecin (P2.2) ---------- */
+
+const activeDoctorOf = async (userId: string) => {
+  const [profile] = await db.select({ id: doctor.id, etablissementId: doctor.etablissementId, name: user.name, etablissementName: etablissement.name })
+    .from(doctor).innerJoin(user, eq(doctor.userId, user.id)).innerJoin(etablissement, eq(doctor.etablissementId, etablissement.id))
+    .where(and(eq(doctor.userId, userId), eq(doctor.status, "active"))).limit(1);
+  return profile ?? null;
+};
+
+const invitePatient = async (to: string, name: string, doctorProfile: { name: string; etablissementName: string }) => {
+  try {
+    await sendPatientInvitationEmail({ to, name, doctorName: doctorProfile.name, etablissementName: doctorProfile.etablissementName });
+    return true;
+  } catch (error) {
+    console.error("Erreur envoi invitation patient :", error);
+    return false;
+  }
+};
+
+/**
+ * Le médecin enregistre un patient (sans smartphone, ou pour l'aider à démarrer). Le patient est aussitôt suivi par ce médecin.
+ * Avec e-mail : compte sans mot de passe + invitation. Sans e-mail : adresse technique, aucune connexion possible.
+ * Une adresse déjà connue n'est jamais reprise : le patient s'associe alors lui-même avec un code du médecin.
+ */
+export const registerPatient = async (req: Request<{}, {}, RegisterPatientInput>, res: Response<unknown, Partial<AuthenticatedLocals>>) => {
+  let createdUserId: string | null = null;
+  try {
+    const doctorProfile = await activeDoctorOf(res.locals.user!.id);
+    if (!doctorProfile) return res.status(403).json({ success: false, message: "Un profil médecin actif est requis." });
+    const { name, email, consents, ...profile } = req.body;
+    if (email) {
+      const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, email)).limit(1);
+      if (existing) return res.status(409).json({ success: false, code: "EMAIL_IN_USE", message: "Un compte existe déjà avec cette adresse. Donnez au patient un code d’association (« Inviter un patient ») pour qu’il rejoigne votre suivi depuis son compte." });
+    }
+    // Appel serveur sans en-têtes : Better Auth crée le compte sans mot de passe.
+    const created = await auth.api.createUser({ body: { email: email ?? placeholderEmail(randomUUID()), name, role: "patient" } });
+    createdUserId = created.user.id;
+    const [registered] = await db.insert(patient).values({ ...profile, userId: createdUserId, etablissementId: doctorProfile.etablissementId, doctorId: doctorProfile.id }).returning();
+    if (!registered) throw new Error("La création du profil patient n'a retourné aucune ligne.");
+    // Consentement recueilli par le médecin (tracé avec le médecin comme auteur).
+    await applyConsentChoice(registered, res.locals.user!, consents);
+    await recordAudit({ actorUserId: res.locals.user!.id, actorRole: res.locals.user!.role ?? null, patientId: registered.id, etablissementId: doctorProfile.etablissementId, action: "CREATE", entityType: "PATIENT", entityId: registered.id, metadata: { registeredByDoctor: true, withEmail: Boolean(email) } });
+    const invitationSent = email ? await invitePatient(email, name, doctorProfile) : false;
+    const message = !email ? "Patient enregistré, sans accès à l’application (aucun e-mail)."
+      : invitationSent ? `Patient enregistré. Une invitation a été envoyée à ${email}.` : "Patient enregistré, mais l’invitation n’a pas pu être envoyée : utilisez « Renvoyer l’invitation ».";
+    return res.status(201).json({ success: true, message, patient: registered, invitationSent });
+  } catch (error) {
+    // Pas de compte orphelin si le profil n'a pas pu être créé.
+    if (createdUserId) {
+      const [orphan] = await db.select({ id: patient.id }).from(patient).where(eq(patient.userId, createdUserId)).limit(1).catch(() => [undefined]);
+      if (!orphan) await db.delete(user).where(eq(user.id, createdUserId)).catch(() => undefined);
+    }
+    console.error("Erreur enregistrement patient par le médecin :", error);
+    return res.status(500).json({ success: false, message: "Une erreur est survenue lors de l’enregistrement du patient." });
+  }
+};
+
+/**
+ * Accès à l'application d'un patient suivi : ajoute l'e-mail d'un patient qui n'en avait pas, puis (r)envoie l'invitation.
+ * Refusé si le patient a déjà un moyen de connexion : il utilise alors « Mot de passe oublié ».
+ */
+export const sendPatientAccess = async (req: Request<PatientIdInput, {}, { email?: string }>, res: Response<unknown, Partial<AuthenticatedLocals>>) => {
+  try {
+    const doctorProfile = await activeDoctorOf(res.locals.user!.id);
+    if (!doctorProfile) return res.status(403).json({ success: false, message: "Un profil médecin actif est requis." });
+    const [target] = await db.select({ userId: patient.userId, anonymizedAt: patient.anonymizedAt, email: user.email, name: user.name })
+      .from(patient).innerJoin(user, eq(patient.userId, user.id))
+      .where(and(eq(patient.id, req.params.id), eq(patient.doctorId, doctorProfile.id), eq(patient.etablissementId, doctorProfile.etablissementId))).limit(1);
+    if (!target) return res.status(404).json({ success: false, message: "Patient introuvable ou non suivi par vous." });
+    if (target.anonymizedAt) return res.status(409).json({ success: false, message: "Ce patient a supprimé son compte." });
+    const [signIn] = await db.select({ id: authAccount.id }).from(authAccount).where(eq(authAccount.userId, target.userId)).limit(1);
+    if (signIn) return res.status(409).json({ success: false, code: "ACCESS_ALREADY_ACTIVE", message: "Ce patient a déjà activé son accès. En cas d’oubli, il utilise « Mot de passe oublié »." });
+
+    let email = target.email;
+    if (isPlaceholderEmail(email)) {
+      if (!req.body.email) return res.status(400).json({ success: false, message: "Saisissez l’adresse e-mail du patient." });
+      const [taken] = await db.select({ id: user.id }).from(user).where(eq(user.email, req.body.email)).limit(1);
+      if (taken) return res.status(409).json({ success: false, code: "EMAIL_IN_USE", message: "Cette adresse est déjà utilisée par un autre compte." });
+      await db.update(user).set({ email: req.body.email, emailVerified: false }).where(eq(user.id, target.userId));
+      email = req.body.email;
+    } else if (req.body.email && req.body.email !== email) {
+      return res.status(409).json({ success: false, message: "Ce patient a déjà une adresse e-mail ; elle ne peut pas être remplacée ici." });
+    }
+    const sent = await invitePatient(email, target.name, doctorProfile);
+    if (!sent) return res.status(502).json({ success: false, message: "L’e-mail d’invitation n’a pas pu être envoyé. Vérifiez la configuration de l’envoi d’e-mails." });
+    return res.status(200).json({ success: true, message: `Invitation envoyée à ${email}.` });
+  } catch (error) {
+    console.error("Erreur envoi accès patient :", error);
+    return res.status(500).json({ success: false, message: "Impossible d’envoyer l’invitation." });
   }
 };

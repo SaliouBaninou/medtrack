@@ -15,12 +15,15 @@ export type PatientInput = z.infer<typeof patientSchema>
 export interface Patient extends PatientInput {
   id: string
   userId: string
-  user?: { id: string; name: string; email: string }
+  /** email nul : patient enregistré par son médecin sans adresse e-mail. */
+  user?: { id: string; name: string; email: string | null }
   createdAt?: string
   created_at?: string
   etablissementId?: string | null
   banned?: boolean | null
   banReason?: string | null
+  /** Accès à l'application mobile : actif, invitation envoyée, ou aucun e-mail. */
+  appAccess?: "ACTIVE" | "INVITED" | "NO_EMAIL"
 }
 
 export interface PatientsResponse {
