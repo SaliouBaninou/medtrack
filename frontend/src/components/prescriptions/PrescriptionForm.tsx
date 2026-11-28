@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SafetyFindings } from "./SafetyFindings"
 import {
-  checkPrescriptionSafety, lineChangeReasonLabels, useMedicationSearch, usePatientTreatmentLines, useSavePrescription,
+  checkPrescriptionSafety, lineChangeReasonLabels, useMedicationSearch, usePatientTreatmentLines, useSavePrescription, useValidatePrescription,
   type LineChangeReason, type MedicationOption, type Prescription, type PrescriptionPayload, type SafetyReport, type Schedule,
 } from "@/hooks/use-prescriptions"
 
@@ -75,6 +75,10 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
   const [justification, setJustification] = useState("")
   const [checking, setChecking] = useState(false)
   const save = useSavePrescription(patientId)
+  const validate = useValidatePrescription(patientId)
+  // Nouvelle ordonnance ou brouillon : on peut garder un brouillon ou valider ; ordonnance validée : modification versionnée.
+  const isDraft = prescription?.status === "DRAFT"
+  const offersDraft = !prescription || isDraft
   // Ligne thérapeutique ARV (F07) : par défaut la ligne en vigueur du patient ; une autre ligne demande la cause du changement.
   const lineInfo = usePatientTreatmentLines(patientId)
   const currentLine = lineInfo.data?.current?.line ?? null
@@ -109,8 +113,16 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
 
   const submit = async (withOverride: boolean) => {
     try {
-      const result = await save.mutateAsync({ ...(prescription ? { prescriptionId: prescription.id } : {}), payload: payload(withOverride) })
-      toast.success(result.message)
+      const body = payload(withOverride)
+      let message: string
+      if (isDraft) {
+        // Brouillon : enregistrer d'abord les changements, puis valider (le serveur refait le contrôle et enregistre la ligne ARV).
+        await save.mutateAsync({ prescriptionId: prescription!.id, payload: { ...body, safetyOverride: undefined, lineChange: undefined } })
+        message = (await validate.mutateAsync({ prescriptionId: prescription!.id, payload: { ...(body.safetyOverride ? { safetyOverride: body.safetyOverride } : {}), ...(body.lineChange ? { lineChange: body.lineChange } : {}) } })).message
+      } else {
+        message = (await save.mutateAsync({ ...(prescription ? { prescriptionId: prescription.id } : {}), payload: body })).message
+      }
+      toast.success(message)
       onClose()
     } catch (error) {
       // Le serveur refait le contrôle : si la situation a changé entre-temps, il renvoie les alertes à jour.
@@ -124,10 +136,23 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
     }
   }
 
+  /** Brouillon : enregistré tel quel, sans contrôle bloquant ni prise planifiée. */
+  const saveDraft = async () => {
+    try {
+      const body = { ...payload(false), lineChange: undefined }
+      const result = await save.mutateAsync(prescription ? { prescriptionId: prescription.id, payload: body } : { payload: { ...body, asDraft: true } })
+      toast.success(result.message)
+      onClose()
+    } catch (error) {
+      toast.error("Brouillon non enregistré", { description: error instanceof Error ? error.message : "Réessayez." })
+    }
+  }
+
   const review = async () => {
     setChecking(true)
     try {
-      const { safety } = await checkPrescriptionSafety(patientId, lines.map((line) => line.medication!.id), prescription?.id)
+      // Un renouvellement remplace l'ordonnance d'origine : elle ne compte pas comme doublon.
+      const { safety } = await checkPrescriptionSafety(patientId, lines.map((line) => line.medication!.id), prescription?.renewedFromId ?? prescription?.id)
       setReport(safety)
       setAcknowledged(new Set())
       if (safety.findings.length === 0) await submit(false)
@@ -141,13 +166,13 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
 
   const blockingKeys = report?.findings.filter((finding) => finding.requiresJustification).map((finding) => finding.key) ?? []
   const canOverride = blockingKeys.every((key) => acknowledged.has(key)) && justification.trim().length >= 10
-  const busy = checking || save.isPending
+  const busy = checking || save.isPending || validate.isPending
 
   return <Dialog open={open} onOpenChange={(value) => { if (!value && !busy) onClose() }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
       <DialogHeader>
-        <DialogTitle>{prescription ? "Modifier l’ordonnance" : "Nouvelle ordonnance"}</DialogTitle>
-        <DialogDescription>{step === "edit" ? "Les interactions, doublons et allergies sont vérifiés avant l’enregistrement." : "Examinez les alertes avant d’enregistrer."}</DialogDescription>
+        <DialogTitle>{isDraft ? (prescription?.renewedFromId ? "Renouvellement — relire et valider" : "Brouillon — relire et valider") : prescription ? `Modifier l’ordonnance${prescription.number ? ` ${prescription.number}` : ""}` : "Nouvelle ordonnance"}</DialogTitle>
+        <DialogDescription>{step === "edit" ? (offersDraft ? "Un brouillon n’est pas visible du patient et ne déclenche aucune prise. La validation vérifie interactions, doublons et allergies, puis attribue un numéro." : "Les interactions, doublons et allergies sont vérifiés avant l’enregistrement.") : "Examinez les alertes avant de valider."}</DialogDescription>
       </DialogHeader>
 
       {step === "edit" && <div className="space-y-5">
@@ -189,7 +214,8 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
 
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Annuler</Button>
-          <Button type="button" disabled={incomplete || lineIncomplete || !startDate || busy} onClick={() => void review()}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}Vérifier et enregistrer</Button>
+          {offersDraft && <Button type="button" variant="secondary" disabled={incomplete || !startDate || busy} onClick={() => void saveDraft()}>Enregistrer en brouillon</Button>}
+          <Button type="button" disabled={incomplete || lineIncomplete || !startDate || busy} onClick={() => void review()}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}{offersDraft ? "Vérifier et valider" : "Vérifier et enregistrer"}</Button>
         </DialogFooter>
       </div>}
 
@@ -199,8 +225,8 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={() => setStep("edit")}>Revenir à l’ordonnance</Button>
           {blockingKeys.length > 0
-            ? <Button type="button" variant="destructive" disabled={!canOverride || busy} onClick={() => void submit(true)}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}Enregistrer malgré les alertes</Button>
-            : <Button type="button" disabled={busy} onClick={() => void submit(false)}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}Enregistrer</Button>}
+            ? <Button type="button" variant="destructive" disabled={!canOverride || busy} onClick={() => void submit(true)}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}{offersDraft ? "Valider malgré les alertes" : "Enregistrer malgré les alertes"}</Button>
+            : <Button type="button" disabled={busy} onClick={() => void submit(false)}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}{offersDraft ? "Valider l’ordonnance" : "Enregistrer"}</Button>}
         </DialogFooter>
       </div>}
     </DialogContent>

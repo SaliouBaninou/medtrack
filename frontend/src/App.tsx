@@ -19,6 +19,7 @@ import AdminLayout from "./pages/layouts/admin-layout.tsx"
 import DoctorLayout, { InternLayout, PsychologistLayout } from "./pages/layouts/doctor-layout.tsx"
 import DoctorHome from "./pages/doctor/Home.tsx"
 import DoctorPatients from "./pages/doctor/Patients.tsx"
+import PrescriptionPrint from "./pages/doctor/PrescriptionPrint.tsx"
 import Treatments from "./pages/doctor/Treatments.tsx"
 import DoctorInterns from "./pages/doctor/Interns.tsx"
 import MedicalRecord from "./pages/doctor/MedicalRecord.tsx"
@@ -78,6 +79,10 @@ const router = createBrowserRouter([
                 { path: "medicaments", Component: MedicationLibrary },
                 { path: "interactions", Component: Interactions },
               ],
+            }, {
+              // Ordonnance imprimable : page seule, sans menu, pour l'impression A4 ou le PDF.
+              path: "/medecin/patients/:patientId/ordonnances/:prescriptionId/impression",
+              Component: PrescriptionPrint,
             }],
           },
           {

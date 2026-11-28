@@ -6,7 +6,7 @@ export type Schedule =
   | { type: "WEEKLY"; days: number[]; times: string[] }
   | { type: "INTERVAL"; everyDays: number; times: string[] }
 
-export type PrescriptionStatus = "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED"
+export type PrescriptionStatus = "DRAFT" | "ACTIVE" | "PAUSED" | "COMPLETED" | "CANCELLED"
 
 export interface PrescriptionItem {
   id: string
@@ -62,6 +62,12 @@ export interface Prescription {
   diagnosis: { id: string; name: string } | null
   /** Ligne thérapeutique ARV (1, 2 ou 3), null pour une ordonnance sans ARV. */
   treatmentLine: number | null
+  /** Attribués à la validation (P2.8) ; null pour un brouillon. */
+  number: string | null
+  validatedAt: string | null
+  validatedByName: string | null
+  /** Ordonnance d'origine d'un renouvellement. */
+  renewedFromId: string | null
   items: PrescriptionItem[]
   safetyOverrides?: SafetyOverride[]
 }
@@ -86,6 +92,8 @@ export interface PrescriptionPayload {
   safetyOverride?: { justification: string; acknowledgedKeys: string[] }
   treatmentLine?: number | null
   lineChange?: { reason: LineChangeReason; note?: string }
+  /** Création en brouillon : aucune prise, invisible du patient. */
+  asDraft?: boolean
 }
 
 export type LineChangeReason = "TREATMENT_FAILURE" | "ADVERSE_EFFECTS" | "INTERACTIONS" | "STOCK_OUT" | "SIMPLIFICATION" | "OTHER"
@@ -174,6 +182,46 @@ export function useSavePrescription(patientId: string) {
   })
 }
 
+const invalidateAll = (client: ReturnType<typeof useQueryClient>, patientId: string) => Promise.all([
+  client.invalidateQueries({ queryKey: key(patientId) }), client.invalidateQueries({ queryKey: ["doctor-prescriptions"] }),
+  client.invalidateQueries({ queryKey: ["treatment-lines", patientId] }), client.invalidateQueries({ queryKey: ["doctor-dashboard"] }),
+])
+
+export type ValidatePayload = { safetyOverride?: PrescriptionPayload["safetyOverride"]; lineChange?: PrescriptionPayload["lineChange"] }
+
+/** Validation d'un brouillon (P2.8) : numéro, signature et prises planifiées ; le serveur refait le contrôle de sécurité. */
+export function useValidatePrescription(patientId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ prescriptionId, payload }: { prescriptionId: string; payload: ValidatePayload }) =>
+      api.post<{ success: boolean; message: string; number: string | null }>(`/patients/${patientId}/prescriptions/${prescriptionId}/validate`, payload),
+    onSuccess: () => invalidateAll(client, patientId),
+  })
+}
+
+/** Renouvellement : crée un brouillon prérempli à relire puis valider. */
+export function useRenewPrescription(patientId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (prescriptionId: string) => api.post<{ success: boolean; message: string; prescriptionId: string; skipped: string[] }>(`/patients/${patientId}/prescriptions/${prescriptionId}/renew`, {}),
+    onSuccess: () => invalidateAll(client, patientId),
+  })
+}
+
+export interface PrintablePrescription {
+  prescription: { number: string; status: PrescriptionStatus; validatedAt: string; startDate: string; endDate: string | null; instructions: string | null; treatmentLine: number | null }
+  etablissement: { name: string; address: string; city: string | null; phone: string; email: string } | null
+  prescriber: { name: string; specialty: string | null; department: string | null; professionalId: string | null } | null
+  patient: { name: string; dateOfBirth: string; gender: string; code: string; fileNumber: string | null } | null
+  diagnosis: { name: string; code: string | null } | null
+  items: { brandName: string; inn: string | null; dosage: string | null; form: string | null; route: string | null; doseQuantity: string; quantityInWords: string | null; doseUnit: string; schedule: Schedule; instructions: string | null }[]
+}
+
+export function usePrintablePrescription(patientId: string, prescriptionId: string) {
+  // Pas de cache : chaque ouverture est une impression tracée et doit refléter l'ordonnance en vigueur.
+  return useQuery({ queryKey: ["prescription-print", patientId, prescriptionId], queryFn: () => api.get<PrintablePrescription>(`/patients/${patientId}/prescriptions/${prescriptionId}/print`), gcTime: 0, staleTime: 0, retry: false })
+}
+
 export function useSetPrescriptionStatus(patientId: string) {
   const client = useQueryClient()
   return useMutation({
@@ -185,7 +233,7 @@ export function useSetPrescriptionStatus(patientId: string) {
 
 /* ---------- Libellés ---------- */
 
-export const statusLabels: Record<PrescriptionStatus, string> = { ACTIVE: "En cours", PAUSED: "En pause", COMPLETED: "Terminé", CANCELLED: "Arrêté" }
+export const statusLabels: Record<PrescriptionStatus, string> = { DRAFT: "Brouillon", ACTIVE: "En cours", PAUSED: "En pause", COMPLETED: "Terminé", CANCELLED: "Arrêté" }
 const dayNames = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
 
 export function scheduleLabel(schedule: Schedule) {

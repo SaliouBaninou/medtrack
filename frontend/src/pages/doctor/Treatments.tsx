@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { statusLabels, useDoctorPrescriptions, type PrescriptionStatus } from "@/hooks/use-prescriptions"
 
-const filters: (PrescriptionStatus | "ALL")[] = ["ALL", "ACTIVE", "PAUSED", "CANCELLED"]
+const filters: (PrescriptionStatus | "ALL")[] = ["ALL", "DRAFT", "ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"]
 const dateLabel = (value?: string | null) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)) : "—"
 
 /** Ordonnances du médecin connecté, tous patients confondus. La création se fait depuis le dossier du patient. */
