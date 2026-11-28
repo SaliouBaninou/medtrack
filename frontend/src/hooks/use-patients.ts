@@ -49,14 +49,14 @@ export function patientName(patient: Patient) {
   return patient.user?.name || "Patient"
 }
 
-export type ConsentTexts = { version: string; texts: Record<"CARE" | "RESEARCH", { title: string; required: boolean; body: string }> }
+export type ConsentTexts = { version: string; texts: Record<"CARE" | "RESEARCH" | "AI_ASSIST", { title: string; required: boolean; body: string }> }
 
 /** Textes de consentement en vigueur (lecture publique), affichés quand le médecin recueille le consentement. */
 export function useConsentTexts(enabled = true) {
   return useQuery({ queryKey: ["consent-texts"], queryFn: () => api.get<ConsentTexts>("/consents/current"), enabled, staleTime: 60 * 60_000 })
 }
 
-export type RegisterPatientInput = PatientInput & { name: string; email?: string; consents: { version: string; care: true; research: boolean } }
+export type RegisterPatientInput = PatientInput & { name: string; email?: string; consents: { version: string; care: true; research: boolean; aiAssist: boolean } }
 
 export function useRegisterPatient() {
   const client = useQueryClient()

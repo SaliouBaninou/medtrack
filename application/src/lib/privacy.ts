@@ -12,18 +12,18 @@ export const DELETION_CONFIRMATION = "SUPPRIMER";
 export const deleteMyAccount = (confirmation: string) =>
   postApi<{ message: string }>("patients/me/delete-account", { confirmation });
 
-/** Consentements du patient (F39) : suivi médical obligatoire, études anonymisées facultatives et révocables. */
+/** Consentements du patient (F39) : suivi médical obligatoire ; études anonymisées et assistant d’IA de l’équipe soignante facultatifs et révocables. */
 export type ConsentText = { title: string; required: boolean; body: string };
-export type ConsentTexts = { version: string; texts: { CARE: ConsentText; RESEARCH: ConsentText } };
+export type ConsentTexts = { version: string; texts: { CARE: ConsentText; RESEARCH: ConsentText; AI_ASSIST?: ConsentText } };
 export type ConsentStatus = { granted: boolean; version: string; at: string } | null;
-export type ConsentState = ConsentTexts & { care: ConsentStatus; research: ConsentStatus; careRequired: boolean; outdated: boolean };
+export type ConsentState = ConsentTexts & { care: ConsentStatus; research: ConsentStatus; aiAssist?: ConsentStatus; careRequired: boolean; outdated: boolean };
 
 export const fetchConsentTexts = () => getApi<ConsentTexts>("consents/current");
 /** État des consentements ; hors connexion, la dernière copie enregistrée sur le téléphone. */
 export const fetchMyConsents = () => cachedGet<ConsentState>(resourcePaths.consents()).then((result) => result.data);
 
 /** Enregistre un choix sur le texte affiché (`version`) ; le serveur refuse un texte périmé (CONSENT_VERSION_OUTDATED). */
-export const saveConsents = (choice: { version: string; care?: true; research?: boolean }) =>
+export const saveConsents = (choice: { version: string; care?: true; research?: boolean; aiAssist?: boolean }) =>
   putApi<Omit<ConsentState, "texts"> & { message: string }>("patients/me/consents", choice);
 
 /**

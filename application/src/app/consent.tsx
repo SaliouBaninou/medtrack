@@ -17,6 +17,7 @@ export default function ConsentScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [care, setCare] = useState(false);
   const [research, setResearch] = useState(false);
+  const [aiAssist, setAiAssist] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,6 +25,7 @@ export default function ConsentScreen() {
     setLoadError(null);
     setState(data);
     setResearch(Boolean(data.research?.granted));
+    setAiAssist(Boolean(data.aiAssist?.granted));
   }).catch((cause: unknown) => setLoadError(isUnreachable(cause) ? "Pas de connexion. Réessayez dès que possible." : cause instanceof Error ? cause.message : "Chargement impossible.")), []);
 
   useEffect(() => { void load(); }, [load]);
@@ -32,7 +34,7 @@ export default function ConsentScreen() {
     if (!state) return;
     setSaving(true); setError(null);
     try {
-      await saveConsents({ version: state.version, care: true, research });
+      await saveConsents({ version: state.version, care: true, research, ...(state.texts.AI_ASSIST ? { aiAssist } : {}) });
       haptic.success();
       router.replace("/(tabs)/(accueil)");
     } catch (cause) {
@@ -50,14 +52,14 @@ export default function ConsentScreen() {
         <View className="mx-auto w-full max-w-[560px]">
           <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Vos données</Text>
           <Text className="mt-1 text-[28px] font-extrabold leading-9 tracking-[-0.6px] text-[#18352f]">Votre consentement</Text>
-          <Text className="mt-2 text-[14px] leading-5 text-[#71827c]">Deux accords distincts : le premier est nécessaire pour utiliser MedTrack, le second est libre.</Text>
+          <Text className="mt-2 text-[14px] leading-5 text-[#71827c]">Des accords distincts : le premier est nécessaire pour utiliser MedTrack, les suivants sont libres.</Text>
 
           {!state && !loadError ? <LoadingState label="Chargement du texte de consentement…" rows={2} /> : null}
           {loadError ? <ErrorState message={loadError} onRetry={() => void load()} /> : null}
           {state ? <>
             {state.outdated ? <View className="mt-5"><Notice tone="accent" icon={{ ios: "doc.text.fill", android: "description", web: "description" }}>Le texte a été mis à jour depuis votre dernier accord. Relisez-le puis confirmez.</Notice></View> : null}
             <View className="mt-5">
-              <ConsentChoices texts={state.texts} care={care} research={research} onCareChange={setCare} onResearchChange={setResearch} />
+              <ConsentChoices texts={state.texts} care={care} research={research} aiAssist={aiAssist} onCareChange={setCare} onResearchChange={setResearch} onAiAssistChange={setAiAssist} />
             </View>
             {error ? <View className="mt-4"><Notice tone="danger" icon={{ ios: "exclamationmark.circle.fill", android: "error", web: "error" }}>{error}</Notice></View> : null}
             <View className="mt-5">

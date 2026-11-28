@@ -12,6 +12,7 @@ import { HivLabsOverview, HivLabsPanel } from "@/components/monitoring/HivLabsPa
 import { HivDiagnosisOverview, HivDiagnosisPanel } from "@/components/monitoring/HivDiagnosisPanel"
 import { InfectionsOverview, OpportunisticInfectionsPanel } from "@/components/monitoring/OpportunisticInfectionsPanel"
 import { CareStatusBadge, CareStatusCard } from "@/components/medical-record/CareStatusCard"
+import { AiSummaryCard } from "@/components/ai/AiSummaryCard"
 import { infectionName } from "@/hooks/use-opportunistic-infections"
 import { careStatusLabel } from "@/hooks/use-care-status"
 import { appointmentTypeLabel } from "@/hooks/use-appointments"
@@ -146,6 +147,7 @@ export default function MedicalRecord() {
     </nav>
 
     {section === "overview" && <CareStatusCard patientId={patientId} readOnly={readOnly} recordNumber={data.record?.recordNumber ?? null} />}
+    {section === "overview" && <AiSummaryCard patientId={patientId} />}
     {section === "overview" && <HivDiagnosisOverview patientId={patientId} onOpen={() => setSection("hiv")} />}
     {section === "overview" && <InfectionsOverview patientId={patientId} onOpen={() => setSection("oi")} />}
     {section === "hiv" && <HivDiagnosisPanel patientId={patientId} readOnly={readOnly} revisionCount={(id) => data.revisionCounts?.[id] ?? 0} />}

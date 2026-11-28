@@ -1,0 +1,14 @@
+# Assistant d'IA auto-hébergé de MedTrack (P5). Le port n'est ouvert qu'en local (127.0.0.1) :
+# l'assistant n'est jamais exposé sur Internet et aucune donnée ne quitte le serveur.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    environment:
+      - OLLAMA_KEEP_ALIVE=30m
+volumes:
+  ollama-models:

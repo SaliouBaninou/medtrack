@@ -34,10 +34,10 @@ export const loadConsentRows = (patientId: string): Promise<ConsentRow[]> =>
 export const applyConsentChoice = async (
   target: { id: string; etablissementId: string | null },
   actor: { id: string; role?: string | null },
-  choice: { version: string; care?: boolean | undefined; research?: boolean | undefined },
+  choice: { version: string; care?: boolean | undefined; research?: boolean | undefined; aiAssist?: boolean | undefined },
 ) => {
   const rows = await loadConsentRows(target.id);
-  const decision = decideConsentChange(rows, { CARE: choice.care, RESEARCH: choice.research }, choice.version);
+  const decision = decideConsentChange(rows, { CARE: choice.care, RESEARCH: choice.research, AI_ASSIST: choice.aiAssist }, choice.version);
   if (!decision.ok) return decision;
   if (!decision.changes.length) return decision;
   const now = new Date();

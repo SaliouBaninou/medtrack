@@ -21,10 +21,11 @@ export function RegisterPatientDialog({ open, onOpenChange }: { open: boolean; o
   const [values, setValues] = useState<FormValues>(emptyProfile)
   const [careConsent, setCareConsent] = useState(false)
   const [researchConsent, setResearchConsent] = useState(false)
+  const [aiConsent, setAiConsent] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({})
 
   const set = (name: keyof FormValues, value: string) => setValues((current) => ({ ...current, [name]: value }))
-  const close = () => { setValues(emptyProfile); setCareConsent(false); setResearchConsent(false); setErrors({}); onOpenChange(false) }
+  const close = () => { setValues(emptyProfile); setCareConsent(false); setResearchConsent(false); setAiConsent(false); setErrors({}); onOpenChange(false) }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -39,7 +40,7 @@ export function RegisterPatientDialog({ open, onOpenChange }: { open: boolean; o
     try {
       const result = await register.mutateAsync({
         ...(parsed.data as PatientInput), name: name.trim(), ...(email.trim() ? { email: email.trim() } : {}),
-        consents: { version: consentTexts.data.version, care: true, research: researchConsent },
+        consents: { version: consentTexts.data.version, care: true, research: researchConsent, aiAssist: aiConsent },
       })
       toast.success("Patient enregistré", { description: result.message })
       close()
@@ -73,6 +74,7 @@ export function RegisterPatientDialog({ open, onOpenChange }: { open: boolean; o
           {consentTexts.isLoading ? <Loader2 className="size-4 animate-spin" /> : consentTexts.isError ? <p className="text-sm text-destructive">Textes de consentement indisponibles : enregistrement impossible.</p> : consentTexts.data && <>
             <label className="flex gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-teal-700" checked={careConsent} onChange={(event) => setCareConsent(event.target.checked)} /><span><strong>{consentTexts.data.texts.CARE.title} (obligatoire)</strong> — j’atteste avoir lu ce texte au patient et recueilli son accord : <em>« {consentTexts.data.texts.CARE.body} »</em></span></label>
             <label className="flex gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-teal-700" checked={researchConsent} onChange={(event) => setResearchConsent(event.target.checked)} /><span><strong>{consentTexts.data.texts.RESEARCH.title} (facultatif)</strong> — le patient accepte : <em>« {consentTexts.data.texts.RESEARCH.body} »</em></span></label>
+            <label className="flex gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-teal-700" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} /><span><strong>{consentTexts.data.texts.AI_ASSIST.title} (facultatif)</strong> — le patient accepte : <em>« {consentTexts.data.texts.AI_ASSIST.body} »</em></span></label>
             <p className="text-xs text-muted-foreground">Version {consentTexts.data.version}. Le consentement est enregistré à votre nom ; le patient pourra le modifier depuis l’application s’il y accède.</p>
           </>}
         </fieldset>

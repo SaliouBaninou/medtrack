@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SafetyFindings } from "./SafetyFindings"
+import { AiSafetyExplanation } from "@/components/ai/AiSafetyExplanation"
 import { formatDate } from "@/lib/format"
 import { DemoCatalogBanner } from "@/components/drug/DemoCatalogBanner"
 import {
@@ -224,6 +225,7 @@ export function PrescriptionForm({ patientId, diagnoses, prescription, open, onC
 
       {step === "review" && report && <div className="space-y-4">
         <SafetyFindings report={report} acknowledged={acknowledged} onToggle={(key) => setAcknowledged((current) => { const next = new Set(current); if (next.has(key)) next.delete(key); else next.add(key); return next })} />
+        <AiSafetyExplanation patientId={patientId} report={report} medicationIds={lines.map((line) => line.medication!.id)} excludePrescriptionId={prescription?.renewedFromId ?? prescription?.id} />
         {blockingKeys.length > 0 && <label className="grid gap-1.5 text-sm"><span className="font-medium">Justification de la prescription malgré les alertes *</span><textarea className="min-h-20 rounded-lg border bg-background px-3 py-2" maxLength={2000} value={justification} onChange={(event) => setJustification(event.target.value)} placeholder="Ex. : bénéfice attendu supérieur au risque, surveillance renforcée prévue." /><span className="text-xs text-muted-foreground">Cochez chaque alerte et justifiez votre décision (10 caractères minimum). La justification est conservée avec l’ordonnance.</span></label>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={() => setStep("edit")}>Revenir à l’ordonnance</Button>

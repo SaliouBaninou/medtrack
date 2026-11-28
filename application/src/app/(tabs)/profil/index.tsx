@@ -39,12 +39,12 @@ export default function ProfileScreen() {
     void fetchMyConsents().then(setConsents).catch(() => undefined);
   }, []));
 
-  // Consentement aux études (F39) : facultatif, retiré ou redonné à tout moment ; chaque changement est daté côté serveur.
-  async function toggleResearch(next: boolean) {
+  // Consentements facultatifs (F39) : études et assistant d'IA, retirés ou redonnés à tout moment ; chaque changement est daté côté serveur.
+  async function toggleConsent(kind: "research" | "aiAssist", next: boolean) {
     if (!consents) return;
     setSavingConsent(true); setError(null);
     try {
-      const result = await saveConsents({ version: consents.version, research: next });
+      const result = await saveConsents({ version: consents.version, [kind]: next });
       setConsents({ ...consents, ...result });
       haptic.success();
     } catch (cause) {
@@ -55,11 +55,13 @@ export default function ProfileScreen() {
     }
   }
 
-  function confirmResearch(next: boolean) {
-    if (next) { void toggleResearch(true); return; }
-    Alert.alert("Retirer votre accord ?", "Vos données ne seront plus utilisées dans les études à venir. Votre suivi médical n’est pas modifié.", [
+  function confirmConsent(kind: "research" | "aiAssist", next: boolean) {
+    if (next) { void toggleConsent(kind, true); return; }
+    Alert.alert("Retirer votre accord ?", kind === "research"
+      ? "Vos données ne seront plus utilisées dans les études à venir. Votre suivi médical n’est pas modifié."
+      : "Votre équipe soignante n’utilisera plus l’assistant d’IA pour votre dossier. Votre suivi médical n’est pas modifié.", [
       { text: "Annuler", style: "cancel" },
-      { text: "Retirer", style: "destructive", onPress: () => void toggleResearch(false) },
+      { text: "Retirer", style: "destructive", onPress: () => void toggleConsent(kind, false) },
     ]);
   }
 
@@ -135,7 +137,12 @@ export default function ProfileScreen() {
             subtitle={consents?.research ? `${consents.research.granted ? "Accordé" : "Retiré"} le ${shortDate(consents.research.at)}` : "Facultatif, sans effet sur votre suivi"}
             value={savingConsent ? <ActivityIndicator color={colors.primary} />
               : <Switch value={Boolean(consents?.research?.granted)} disabled={!consents} accessibilityLabel="Études anonymisées"
-                trackColor={{ true: colors.primary, false: "#d5ddd9" }} onValueChange={(next) => { haptic.select(); confirmResearch(next); }} />} />
+                trackColor={{ true: colors.primary, false: "#d5ddd9" }} onValueChange={(next) => { haptic.select(); confirmConsent("research", next); }} />} />
+          {consents?.texts.AI_ASSIST ? <ListRow icon={{ ios: "sparkles", android: "auto_awesome", web: "auto_awesome" }} tone="indigo" title="Assistant d’IA de l’équipe soignante"
+            subtitle={consents.aiAssist ? `${consents.aiAssist.granted ? "Accordé" : "Retiré"} le ${shortDate(consents.aiAssist.at)}` : "Facultatif, installé sur les serveurs de MedTrack"}
+            value={savingConsent ? <ActivityIndicator color={colors.primary} />
+              : <Switch value={Boolean(consents.aiAssist?.granted)} accessibilityLabel="Assistant d’IA de l’équipe soignante"
+                trackColor={{ true: colors.primary, false: "#d5ddd9" }} onValueChange={(next) => { haptic.select(); confirmConsent("aiAssist", next); }} />} /> : null}
           <ListRow icon={{ ios: "square.and.arrow.up", android: "ios_share", web: "ios_share" }} tone="accent" title="Exporter mes données"
             value={exporting ? <ActivityIndicator color={colors.primary} /> : undefined} chevron={!exporting} last onPress={exporting ? undefined : () => void onExport()} />
         </ListGroup>

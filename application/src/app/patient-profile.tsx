@@ -77,6 +77,7 @@ export default function PatientProfileScreen() {
   const [consentTexts, setConsentTexts] = useState<ConsentTexts | null>(null);
   const [care, setCare] = useState(false);
   const [research, setResearch] = useState(false);
+  const [aiAssist, setAiAssist] = useState(false);
 
   useEffect(() => {
     // Hors ligne : le consentement sera demandé à l'écran suivant, une fois la connexion revenue.
@@ -115,7 +116,7 @@ export default function PatientProfileScreen() {
     try {
       await postApi<{ message?: string }>("patients", {
         ...normalized,
-        ...(consentTexts ? { consents: { version: consentTexts.version, care: true, research } } : {}),
+        ...(consentTexts ? { consents: { version: consentTexts.version, care: true, research, ...(consentTexts.texts.AI_ASSIST ? { aiAssist } : {}) } } : {}),
       });
       router.replace("/(tabs)/(accueil)");
     } catch (submitError) {
@@ -229,8 +230,8 @@ export default function PatientProfileScreen() {
             {consentTexts ? (
               <View className="mt-7 gap-2">
                 <Text className="text-xs font-semibold text-[#53665f]">Utilisation de vos données</Text>
-                <ConsentChoices texts={consentTexts.texts} care={care} research={research}
-                  onCareChange={(value) => { setCare(value); setError(null); }} onResearchChange={setResearch} />
+                <ConsentChoices texts={consentTexts.texts} care={care} research={research} aiAssist={aiAssist}
+                  onCareChange={(value) => { setCare(value); setError(null); }} onResearchChange={setResearch} onAiAssistChange={setAiAssist} />
               </View>
             ) : null}
 

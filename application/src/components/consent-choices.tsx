@@ -5,20 +5,25 @@ import { colors } from "./ui/theme";
 import type { ConsentTexts } from "../lib/privacy";
 
 /**
- * Les deux consentements, acceptés séparément (F39) : le suivi médical (obligatoire) et les études anonymisées (facultatif).
+ * Les consentements, acceptés séparément (F39) : le suivi médical (obligatoire), les études anonymisées et l’assistant d’IA
+ * de l’équipe soignante (facultatifs).
  * Interrupteurs natifs ; le texte complet est affiché sous chaque titre.
  */
-export function ConsentChoices({ texts, care, research, onCareChange, onResearchChange }: {
+export function ConsentChoices({ texts, care, research, aiAssist, onCareChange, onResearchChange, onAiAssistChange }: {
   texts: ConsentTexts["texts"];
   care: boolean;
   research: boolean;
+  aiAssist: boolean;
   onCareChange: (value: boolean) => void;
   onResearchChange: (value: boolean) => void;
+  onAiAssistChange: (value: boolean) => void;
 }) {
   const rows = [
     { key: "CARE", text: texts.CARE, value: care, onChange: onCareChange },
     { key: "RESEARCH", text: texts.RESEARCH, value: research, onChange: onResearchChange },
-  ] as const;
+    // Absent d'un serveur antérieur à la v3 du texte.
+    ...(texts.AI_ASSIST ? [{ key: "AI_ASSIST", text: texts.AI_ASSIST, value: aiAssist, onChange: onAiAssistChange }] : []),
+  ];
   return (
     <View className="gap-3">
       {rows.map(({ key, text, value, onChange }) => (

@@ -1,19 +1,22 @@
 /**
  * Consentements du patient (cahier des charges F39), sans accès à la base.
  * (1) CARE : utilisation des données pour le suivi médical — obligatoire pour utiliser MedTrack ;
- * (2) RESEARCH : utilisation anonymisée pour les études sur la non-observance — facultative, révocable à tout moment.
+ * (2) RESEARCH : utilisation anonymisée pour les études sur la non-observance — facultative, révocable à tout moment ;
+ * (3) AI_ASSIST : assistant d'IA installé sur les serveurs de MedTrack, utilisé par l'équipe soignante (P5) — facultatif, révocable.
  * Chaque accord ou retrait est une ligne datée avec la version du texte ; l'état courant est la dernière ligne par type.
  */
 
-export type ConsentType = "CARE" | "RESEARCH";
+export type ConsentType = "CARE" | "RESEARCH" | "AI_ASSIST";
+export const CONSENT_TYPES = ["CARE", "RESEARCH", "AI_ASSIST"] as const;
 export type ConsentAction = "GRANTED" | "REVOKED";
 export type ConsentRow = { type: ConsentType; action: ConsentAction; textVersion: string; createdAt: Date };
 export type ConsentStatus = { granted: boolean; version: string; at: Date } | null;
-export type ConsentState = { care: ConsentStatus; research: ConsentStatus; careRequired: boolean; outdated: boolean };
+export type ConsentState = { care: ConsentStatus; research: ConsentStatus; aiAssist: ConsentStatus; careRequired: boolean; outdated: boolean };
 
 /** Version du texte présenté au patient. Toute modification du texte change la version et redemande l'accord. */
 // v2 (2026-11-28) : ajout du psychologue relié par le médecin ; les patients ayant accepté la v1 sont invités à relire le texte.
-export const CONSENT_VERSION = "2026-11-v2";
+// v3 (2026-11-28) : ajout du consentement facultatif à l'assistant d'IA de l'équipe soignante (P5).
+export const CONSENT_VERSION = "2026-11-v3";
 
 export const CONSENT_TEXTS = {
   CARE: {
@@ -25,6 +28,11 @@ export const CONSENT_TEXTS = {
     title: "Études sur l’observance",
     required: false,
     body: "J’accepte que mes données, rendues anonymes (sans nom, contact ni identifiant), soient utilisées dans des études statistiques sur la non-observance des traitements. Ce choix est facultatif, n’a aucun effet sur mon suivi et peut être retiré à tout moment depuis mon profil.",
+  },
+  AI_ASSIST: {
+    title: "Assistant d’IA de l’équipe soignante",
+    required: false,
+    body: "J’accepte que mon médecin, les stagiaires qu’il m’affecte et mon psychologue utilisent un assistant d’intelligence artificielle installé sur les serveurs de MedTrack pour résumer mon dossier et expliquer les alertes de sécurité de mes ordonnances. L’assistant ne reçoit ni mon nom, ni mes contacts, ni mes identifiants ; il ne décide rien et ne modifie jamais mon traitement : ses textes sont relus par l’équipe soignante. Ce choix est facultatif, n’a aucun effet sur mon suivi et peut être retiré à tout moment depuis mon profil.",
   },
 } as const;
 
@@ -38,8 +46,9 @@ const latest = (rows: readonly ConsentRow[], type: ConsentType): ConsentStatus =
 export const consentState = (rows: readonly ConsentRow[], version = CONSENT_VERSION): ConsentState => {
   const care = latest(rows, "CARE");
   const research = latest(rows, "RESEARCH");
+  const aiAssist = latest(rows, "AI_ASSIST");
   const outdated = Boolean(care?.granted && care.version !== version);
-  return { care, research, careRequired: !care?.granted || outdated, outdated };
+  return { care, research, aiAssist, careRequired: !care?.granted || outdated, outdated };
 };
 
 export type ConsentDecision =
@@ -59,7 +68,7 @@ export const decideConsentChange = (
   if (acceptedVersion !== version) return { ok: false, code: "CONSENT_VERSION_OUTDATED" };
   if (wanted.CARE === false) return { ok: false, code: "CARE_CONSENT_REQUIRED" };
   const changes: { type: ConsentType; action: ConsentAction }[] = [];
-  for (const type of ["CARE", "RESEARCH"] as const) {
+  for (const type of CONSENT_TYPES) {
     const want = wanted[type];
     if (want === undefined) continue;
     const current = latest(rows, type);

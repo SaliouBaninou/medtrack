@@ -1,0 +1,1 @@
+ALTER TYPE "consent_type" ADD VALUE 'AI_ASSIST';

@@ -17,6 +17,7 @@ import appointmentRouter from "./appointments.js";
 import hivDiagnosisRouter from "./hiv-diagnosis.js";
 import opportunisticInfectionsRouter from "./opportunistic-infections.js";
 import careStatusRouter from "./care-status.js";
+import aiRouter from "./ai.js";
 
 const router = Router();
 
@@ -59,5 +60,6 @@ router.use(appointmentRouter);
 router.use(hivDiagnosisRouter);
 router.use(opportunisticInfectionsRouter);
 router.use(careStatusRouter);
+router.use(aiRouter);
 
 export default router;

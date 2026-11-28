@@ -12,6 +12,7 @@ describe("consentState", () => {
     assert.equal(state.careRequired, true);
     assert.equal(state.care, null);
     assert.equal(state.research, null);
+    assert.equal(state.aiAssist, null);
   });
 
   it("retient la dernière décision par type", () => {
@@ -55,6 +56,15 @@ describe("decideConsentChange", () => {
     assert.deepEqual(decideConsentChange(granted, { RESEARCH: false }, CONSENT_VERSION), { ok: true, changes: [{ type: "RESEARCH", action: "REVOKED" }] });
     const revoked = [...granted, row("RESEARCH", "REVOKED", 3)];
     assert.deepEqual(decideConsentChange(revoked, { RESEARCH: true }, CONSENT_VERSION), { ok: true, changes: [{ type: "RESEARCH", action: "GRANTED" }] });
+  });
+
+  it("enregistre et retire le consentement à l'assistant d'IA indépendamment des autres", () => {
+    const base = [row("CARE", "GRANTED", 1)];
+    assert.deepEqual(decideConsentChange(base, { AI_ASSIST: true }, CONSENT_VERSION), { ok: true, changes: [{ type: "AI_ASSIST", action: "GRANTED" }] });
+    assert.deepEqual(decideConsentChange(base, { AI_ASSIST: false }, CONSENT_VERSION), { ok: true, changes: [] });
+    const granted = [...base, row("AI_ASSIST", "GRANTED", 2)];
+    assert.equal(consentState(granted).aiAssist?.granted, true);
+    assert.deepEqual(decideConsentChange(granted, { AI_ASSIST: false }, CONSENT_VERSION), { ok: true, changes: [{ type: "AI_ASSIST", action: "REVOKED" }] });
   });
 
   it("ré-enregistre le suivi accepté sur une nouvelle version du texte", () => {

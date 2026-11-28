@@ -80,7 +80,7 @@ export const createPatientSchema = z.object({
   gender: genderSchema,
   invitationCode: z.string().trim().min(8).max(32).optional(),
   // Consentement (F39) donné à l'inscription : le suivi médical est obligatoire, les études facultatives.
-  consents: z.object({ version: z.string().trim().min(1).max(20), care: z.literal(true), research: z.boolean() }).strict().optional(),
+  consents: z.object({ version: z.string().trim().min(1).max(20), care: z.literal(true), research: z.boolean(), aiAssist: z.boolean().optional() }).strict().optional(),
 });
 
 // ===============================
@@ -106,7 +106,7 @@ export const registerPatientSchema = createPatientSchema.omit({ invitationCode: 
   // Facultatif : sans e-mail, le dossier existe mais le patient ne peut pas se connecter à l'application.
   email: patientEmailSchema.optional(),
   // Le médecin atteste avoir recueilli le consentement au suivi (obligatoire) ; les études restent facultatives.
-  consents: z.object({ version: z.string().trim().min(1).max(20), care: z.literal(true, "Le consentement du patient au suivi médical est obligatoire."), research: z.boolean() }).strict(),
+  consents: z.object({ version: z.string().trim().min(1).max(20), care: z.literal(true, "Le consentement du patient au suivi médical est obligatoire."), research: z.boolean(), aiAssist: z.boolean().optional() }).strict(),
 }).strict();
 
 export const patientAccessSchema = z.object({ email: patientEmailSchema.optional() }).strict();

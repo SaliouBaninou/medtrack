@@ -5,7 +5,8 @@ export const consentChoiceBody = z.object({
   version: z.string().trim().min(1).max(20),
   care: z.literal(true).optional(),
   research: z.boolean().optional(),
-}).strict().refine((value) => value.care !== undefined || value.research !== undefined, "Indiquez au moins un consentement.");
+  aiAssist: z.boolean().optional(),
+}).strict().refine((value) => value.care !== undefined || value.research !== undefined || value.aiAssist !== undefined, "Indiquez au moins un consentement.");
 
 export const auditListQuery = z.object({
   outcome: z.enum(["SUCCESS", "DENIED"]).optional(),
