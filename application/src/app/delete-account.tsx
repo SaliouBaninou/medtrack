@@ -57,14 +57,14 @@ export default function DeleteAccountScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-6">
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-7">
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Mes données</Text>
-            <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">Supprimer mon compte</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5a7068]">Mes données</Text>
+            <Text className="mt-1 text-[26px] font-bold leading-[32px] text-[#13302a]">Supprimer mon compte</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
+          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-10 w-10 items-center justify-center rounded-[14px] bg-[#edf2ef]">
             <Icon name={{ ios: "xmark", android: "close", web: "close" }} size={14} color={colors.muted} />
           </Pressable>
         </View>
@@ -86,11 +86,11 @@ export default function DeleteAccountScreen() {
 
         {unsent ? <View className="mt-4"><Notice tone="accent" icon={{ ios: "icloud.slash.fill", android: "cloud_off", web: "cloud_off" }}>{unsent > 1 ? `${unsent} réponses n’ont` : "1 réponse n’a"} pas encore été envoyée{unsent > 1 ? "s" : ""} et sera perdue.</Notice></View> : null}
 
-        <View className="mt-5 rounded-[22px] bg-white p-4">
+        <View className="mt-5 rounded-[24px] bg-white p-5">
           <Text className="text-[14px] text-[#13302a]">Pour confirmer, saisissez <Text className="font-bold">{DELETION_CONFIRMATION}</Text></Text>
           <TextInput value={confirmation} onChangeText={(value) => { setConfirmation(value); setError(null); }} autoCapitalize="characters" autoCorrect={false}
             placeholder={DELETION_CONFIRMATION} placeholderTextColor={colors.faint} accessibilityLabel="Confirmation"
-            className="mt-3 h-[48px] rounded-[12px] bg-[#f2f6f4] px-3.5 text-[16px] font-semibold tracking-[1px] text-[#13302a]" />
+            className="mt-3 h-[50px] rounded-[14px] bg-[#f2f6f4] px-3.5 text-[16px] font-semibold tracking-[1px] text-[#13302a]" />
           {error ? <View className="mt-3"><Notice tone="danger" icon={{ ios: "exclamationmark.circle.fill", android: "error", web: "error" }}>{error}</Notice></View> : null}
           <View className="mt-4">
             <Button title="Supprimer mon compte" variant="destructive" icon={{ ios: "trash.fill", android: "delete", web: "delete" }}

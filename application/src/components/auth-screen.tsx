@@ -146,8 +146,8 @@ function FormField({
           <Text className="text-xs font-medium text-slate-500">{label}</Text>
           <View
             className={clsx(
-              "min-h-[52px] flex-row items-center rounded-xl border bg-white px-3",
-              focused ? "border-[1.5px] border-medtrack-500" : "border-slate-200",
+              "min-h-[54px] flex-row items-center rounded-[14px] border bg-[#f9fbfa] px-3.5",
+              focused ? "border-[1.5px] border-[#0a7a6a] bg-white" : "border-[#e5ece8]",
               fieldState.error && "border-red-500",
             )}
           >
@@ -359,7 +359,7 @@ export function AuthScreen({ kind }: { kind: AuthKind }) {
             )}
 
             <View className="mt-8">
-              <Text className="text-[31px] font-extrabold leading-[38px] tracking-[-0.9px] text-slate-900">{content.title}</Text>
+              <Text className="text-[28px] font-extrabold leading-[34px] tracking-[-0.7px] text-slate-900">{content.title}</Text>
               <Text className="mt-2 text-[13px] leading-5 text-slate-500">{content.description}</Text>
               {isOtp && routeEmail && (
                 <Text className="mt-2 text-sm font-semibold text-medtrack-700">Code envoyé à {routeEmail}</Text>
@@ -408,7 +408,7 @@ export function AuthScreen({ kind }: { kind: AuthKind }) {
                 accessibilityLabel={kind === "login" ? "Connexion" : kind === "signup" ? "S’inscrire" : content.button}
                 onPress={() => void submit()}
                 disabled={form.formState.isSubmitting}
-                className="mt-2 min-h-14 w-full items-center justify-center rounded-xl border border-medtrack-800 bg-medtrack-600 active:bg-medtrack-700 disabled:opacity-60"
+                className="mt-2 min-h-[56px] w-full items-center justify-center rounded-[16px] border border-medtrack-800 bg-medtrack-600 active:scale-[0.98] active:bg-medtrack-700 disabled:opacity-60"
               >
                 <Text className="self-stretch text-center text-base font-extrabold text-white">
                   {form.formState.isSubmitting ? "Patientez…" : kind === "login" ? "Connexion" : kind === "signup" ? "S’inscrire" : content.button}
@@ -417,7 +417,7 @@ export function AuthScreen({ kind }: { kind: AuthKind }) {
             </View>
 
             {submitError && (
-              <View accessibilityRole="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5">
+              <View accessibilityRole="alert" className="mt-4 rounded-[16px] border border-red-100 bg-red-50/80 px-3.5 py-3">
                 <Text className="text-sm leading-5 text-red-700">{submitError}</Text>
               </View>
             )}
@@ -426,10 +426,10 @@ export function AuthScreen({ kind }: { kind: AuthKind }) {
               <>
                 <View className="mt-6 flex-row items-center gap-3">
                   <View className="h-px flex-1 bg-slate-200" />
-                  <Text className="text-[12px] font-bold tracking-[1px] text-slate-500">OU CONTINUER AVEC</Text>
+                  <Text className="text-[11px] font-bold tracking-[1.5px] text-slate-500">OU CONTINUER AVEC</Text>
                   <View className="h-px flex-1 bg-slate-200" />
                 </View>
-                <Pressable accessibilityRole="button" disabled={isSocialSubmitting} className="mt-3 min-h-[52px] items-center justify-center rounded-xl border border-slate-200 bg-white active:bg-slate-50 disabled:opacity-60" onPress={() => void signInWithGoogle()}>
+                <Pressable accessibilityRole="button" disabled={isSocialSubmitting} style={Platform.OS === "android" ? { elevation: 1 } : undefined} className="mt-3 min-h-[54px] items-center justify-center rounded-[16px] border border-slate-200 bg-white active:scale-[0.98] active:bg-slate-50 disabled:opacity-60" onPress={() => void signInWithGoogle()}>
                   <View className="flex-row items-center justify-center gap-2.5">
                     <View className="h-[22px] w-5 items-center justify-center">
                       <GoogleIcon width={20} height={20} />
@@ -451,7 +451,7 @@ export function AuthScreen({ kind }: { kind: AuthKind }) {
 
             {isOtp && <Text className="mt-3 text-center text-xs text-slate-500">Le code expire après 10 minutes.</Text>}
 
-            <View className={clsx("items-center gap-1", kind === "login" ? "mt-12" : "mt-11")}>
+            <View className="mt-14 items-center gap-1">
               <Text className="text-center text-xs text-slate-500">{kind === "login" ? "Vous n’avez pas encore de compte ?" : content.footer}</Text>
               {isOtp ? (
                 <Pressable onPress={() => void resendOtp()}>

@@ -11,7 +11,7 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
 
 export type TabItem = { name: string; label: string; icon: IconName; badge?: number };
 
-const BAR_HEIGHT = 68;
+const BAR_HEIGHT = 72;
 const INSET = 6;
 const spring = { useNativeDriver: true, damping: 18, stiffness: 220, mass: 0.9 } as const;
 
@@ -45,12 +45,11 @@ export function AndroidTabBar({ state, emitter, navigateToTab, descriptors, item
   if (keyboard) return null;
 
   return (
-    <View style={{ backgroundColor: colors.background, paddingHorizontal: isTablet ? 24 : 12, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 10) }}>
+    <View style={{ backgroundColor: colors.background, paddingHorizontal: isTablet ? 24 : 12, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 12) }}>
       <View
         style={{
-          alignSelf: "center", width: "100%", maxWidth: isTablet ? 560 : undefined, height: BAR_HEIGHT, borderRadius: 26, backgroundColor: colors.card,
-          elevation: 10, shadowColor: "#0b2e27", shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 },
-          borderWidth: 1, borderColor: "#e8efec",
+          alignSelf: "center", width: "100%", maxWidth: isTablet ? 560 : undefined, height: BAR_HEIGHT, borderRadius: 28, backgroundColor: colors.card,
+          elevation: 12, shadowColor: "#0b2e27", shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 8 },
         }}
       >
         <View accessibilityRole="tablist" style={{ flex: 1, flexDirection: "row" }} onLayout={(event: LayoutChangeEvent) => setRowWidth(event.nativeEvent.layout.width)}>
@@ -58,8 +57,8 @@ export function AndroidTabBar({ state, emitter, navigateToTab, descriptors, item
             <Animated.View
               pointerEvents="none"
               style={{
-                position: "absolute", top: INSET, bottom: INSET, left: INSET, width: itemWidth - INSET * 2, borderRadius: 20,
-                backgroundColor: colors.primarySoft,
+                position: "absolute", top: INSET, bottom: INSET, left: INSET, width: itemWidth - INSET * 2, borderRadius: 22,
+                backgroundColor: "#e8f5ef",
                 transform: [{ translateX: indicator.interpolate({ inputRange: [0, Math.max(1, state.routes.length - 1)], outputRange: [0, itemWidth * Math.max(1, state.routes.length - 1)] }) }],
               }}
             />
@@ -104,14 +103,14 @@ function TabButton({ label, icon, badge, focused, onPress, onLongPress }: {
       style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 3 }}
     >
       <Animated.View style={{ transform: [{ scale: scale.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }, { translateY: scale.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }] }}>
-        {icon ? <Icon name={icon} size={23} color={tint} /> : null}
+        {icon ? <Icon name={icon} size={24} color={tint} /> : null}
         {badge > 0 ? (
-          <View style={{ position: "absolute", top: -5, right: -11, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.card, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: "#ffffff", fontSize: 10, fontWeight: "800", lineHeight: 12 }}>{badge > 9 ? "9+" : badge}</Text>
+          <View style={{ position: "absolute", top: -5, right: -11, minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: 10, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.card, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ color: "#ffffff", fontSize: 11, fontWeight: "800", lineHeight: 12 }}>{badge > 9 ? "9+" : badge}</Text>
           </View>
         ) : null}
       </Animated.View>
-      <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: focused ? "800" : "600", color: tint, letterSpacing: 0.1 }}>{label}</Text>
+      <Text numberOfLines={1} style={{ fontSize: 10.5, fontWeight: focused ? "800" : "600", color: tint, letterSpacing: 0.1, lineHeight: 14 }}>{label}</Text>
     </Pressable>
   );
 }

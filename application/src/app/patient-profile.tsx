@@ -55,7 +55,7 @@ function ProfileField({
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
-        className="h-[52px] rounded-xl border border-[#dfe9e4] bg-white px-4 text-[15px] text-[#18352f]"
+        className="h-[54px] rounded-[14px] border border-[#dfe9e4] bg-white px-4 text-[15px] text-[#18352f]"
       />
     </View>
   );
@@ -141,10 +141,10 @@ export default function PatientProfileScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View className="mx-auto w-full max-w-[520px]">
-            <View className="mb-6 h-12 w-12 items-center justify-center rounded-2xl bg-[#dff2e9]">
-              <Text className="text-xl font-bold text-[#087c6b]">1</Text>
+            <View className="mb-6 h-14 w-14 items-center justify-center rounded-[20px] bg-[#dff2e9]">
+              <Text className="text-[22px] font-bold text-[#087c6b]">1</Text>
             </View>
-            <Text className="text-[28px] font-extrabold leading-9 tracking-[-0.6px] text-[#18352f]">
+            <Text className="text-[30px] font-extrabold leading-9 tracking-[-0.6px] text-[#18352f]">
               Complétez votre profil patient
             </Text>
             <Text className="mt-2 text-sm leading-5 text-[#71827c]">
@@ -197,7 +197,7 @@ export default function PatientProfileScreen() {
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         onPress={() => update("situation", situation)}
-                        className={`rounded-xl border px-3 py-3 ${selected ? "border-[#087c6b] bg-[#e5f4ed]" : "border-[#dfe9e4] bg-white"}`}
+                        className={`rounded-[14px] border px-3 py-3 ${selected ? "border-[#087c6b] bg-[#e5f4ed]" : "border-[#dfe9e4] bg-white"}`}
                       >
                         <Text className={`text-xs font-semibold ${selected ? "text-[#087c6b]" : "text-[#53665f]"}`}>{situation}</Text>
                       </Pressable>
@@ -217,7 +217,7 @@ export default function PatientProfileScreen() {
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         onPress={() => update("gender", gender)}
-                        className={`flex-1 items-center rounded-xl border px-4 py-3.5 ${selected ? "border-[#087c6b] bg-[#e5f4ed]" : "border-[#dfe9e4] bg-white"}`}
+                        className={`flex-1 items-center rounded-[14px] border px-4 py-3.5 ${selected ? "border-[#087c6b] bg-[#e5f4ed]" : "border-[#dfe9e4] bg-white"}`}
                       >
                         <Text className={`text-sm font-semibold ${selected ? "text-[#087c6b]" : "text-[#53665f]"}`}>{gender}</Text>
                       </Pressable>
@@ -242,7 +242,7 @@ export default function PatientProfileScreen() {
               accessibilityState={{ disabled: isSubmitting }}
               disabled={isSubmitting}
               onPress={() => void submitProfile()}
-              className={`mt-6 min-h-[54px] flex-row items-center justify-center gap-2 rounded-2xl ${isSubmitting ? "bg-[#9dbab1]" : "bg-[#087c6b] active:bg-[#075a51]"}`}
+              className={`mt-6 min-h-[56px] flex-row items-center justify-center gap-2 rounded-[18px] ${isSubmitting ? "bg-[#9dbab1]" : "bg-[#087c6b] active:bg-[#075a51]"}`}
             >
               {isSubmitting ? <ActivityIndicator color="white" /> : <Text className="text-sm font-extrabold text-white">Enregistrer et continuer</Text>}
             </Pressable>

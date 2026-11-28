@@ -35,7 +35,7 @@ export function WeekCard({ daily, weekRate, today }: { daily: DaySummary[]; week
           const done = day.taken + day.takenLate;
           return (
             <View key={day.date} className="items-center gap-1.5" accessible accessibilityLabel={`${shortDate(day.date)} : ${day.evaluated ? `${done} sur ${day.evaluated}` : "aucune prise évaluée"}`}>
-              <View style={{ backgroundColor: tone.bg, borderWidth: day.date === today ? 2 : 0, borderColor: colors.primaryDark }} className="h-9 w-9 items-center justify-center rounded-full">
+              <View style={{ backgroundColor: tone.bg, borderWidth: day.date === today ? 2 : 0, borderColor: colors.primaryDark }} className="h-10 w-10 items-center justify-center rounded-full">
                 {tone.icon ? <Icon name={tone.icon} size={13} color={tone.fg} /> : day.evaluated ? <Text style={{ color: tone.fg }} className="text-[12px] font-bold">{done}/{day.evaluated}</Text> : null}
               </View>
               <Text className={`text-[12px] font-semibold ${day.date === today ? "text-[#075a51]" : "text-[#5b6e67]"}`}>{weekday(day.date)}</Text>
@@ -44,7 +44,7 @@ export function WeekCard({ daily, weekRate, today }: { daily: DaySummary[]; week
         })}
       </View>
       {streak >= 2 ? (
-        <View className="mt-3 flex-row items-center gap-1.5">
+        <View className="mt-3 flex-row items-center gap-2">
           <Icon name={{ ios: "flame.fill", android: "local_fire_department", web: "local_fire_department" }} size={13} color={colors.accent} />
           <Text className="text-[13px] text-[#5b6e67]"><Text className="font-bold text-[#13302a]">{streak} jours</Text> d’affilée sans oubli</Text>
         </View>
@@ -58,7 +58,7 @@ export function TreatmentsSection({ lines, today }: { lines: TreatmentLine[]; to
   if (!lines.length) return null;
   return <>
     <SectionHeader title="Mes traitements" />
-    <View className="overflow-hidden rounded-[22px] bg-white" style={cardShadow}>
+    <View className="overflow-hidden rounded-[24px] bg-white" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
       {lines.map((line, index) => {
         const left = line.endDate ? daysBetween(today, line.endDate) : null;
         const end = !line.known ? null
@@ -92,14 +92,14 @@ export function DoctorNotesSection({ notes, today }: { notes: SideEffectNote[]; 
     <SectionHeader title="Vos déclarations" />
     <View className="gap-3">
       {recent.map((note) => (
-        <View key={note.id} className="rounded-[22px] bg-white p-4" style={cardShadow}>
+        <View key={note.id} className="rounded-[24px] bg-white p-5" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
           <View className="flex-row items-center justify-between gap-2">
             <Text className="flex-1 text-[13px] font-semibold text-[#5b6e67]" numberOfLines={1}>{note.medicationName ?? "Effet indésirable"} · {shortDate(note.createdAt)}</Text>
             <Text className={`text-[12px] font-bold ${note.status === "REVIEWED" ? "text-[#0a7a6a]" : "text-[#5b6e67]"}`}>{note.status === "REVIEWED" ? "Lu par votre médecin" : "Pas encore lu"}</Text>
           </View>
           <Text className="mt-1 text-[14px] leading-[19px] text-[#13302a]" numberOfLines={2}>{note.description}</Text>
           {note.doctorNote ? (
-            <View className="mt-3 flex-row gap-2 rounded-[14px] bg-[#e2f3ec] p-3">
+            <View className="mt-3 flex-row gap-2 rounded-[16px] bg-[#e2f3ec] p-3.5">
               <Icon name={{ ios: "stethoscope", android: "medical_services", web: "medical_services" }} size={14} color={colors.primaryDark} />
               <Text className="flex-1 text-[13px] leading-[18px] text-[#075a51]">{note.doctorNote}</Text>
             </View>
@@ -120,7 +120,7 @@ export function OtherIntakesCard({ intakes }: { intakes: OtherIntakeSummary[] })
       : intakes.map((intake) => intake.name).join(", ");
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`Ce que je prends en plus. ${subtitle}`} onPress={() => router.push("/other-intakes")}
-      className="mt-4 flex-row items-center gap-3 rounded-[22px] bg-white p-4 active:opacity-80" style={cardShadow}>
+      className="mt-4 flex-row items-center gap-3 rounded-[24px] bg-white p-5 active:opacity-80" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
       <IconTile name={flagged ? { ios: "exclamationmark.triangle.fill", android: "warning", web: "warning" } : { ios: "leaf.fill", android: "eco", web: "eco" }} tone={flagged ? "danger" : "primary"} size={40} />
       <View className="flex-1">
         <Text className="text-[15px] font-semibold text-[#13302a]">Ce que je prends en plus</Text>

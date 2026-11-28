@@ -85,14 +85,14 @@ export default function AllergiesScreen() {
       {/* Tablette : le formulaire à gauche, les déclarations à droite. */}
       <Columns left={<>
         <SectionHeader title="Nouvelle déclaration" />
-        <View className="rounded-[22px] bg-white p-4" style={cardShadow}>
-          <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Type</Text>
+        <View className="rounded-[22px] bg-white p-4" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
+          <Text className="mb-2 text-[13px] font-semibold text-[#5a7068]">Type</Text>
           <View className="flex-row flex-wrap gap-2">
             {categories.map((item) => {
               const selected = category === item.id;
               return (
                 <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { haptic.select(); setCategory(item.id); }}
-                  className={`rounded-full px-3.5 py-2 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
+                  className={`rounded-[14px] px-4 py-2.5 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
                   <Text className={`text-[13px] font-semibold ${selected ? "text-white" : "text-[#13302a]"}`}>{item.label}</Text>
                 </Pressable>
               );

@@ -46,21 +46,38 @@ export default function HomeScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => void reload("refresh")}>
       <SyncBanner fromCache={planning?.source === "cache"} />
-      <Text className="px-1 text-[15px] text-[#5b6e67]">{firstName ? `Bonjour ${firstName},` : "Bonjour,"} {planning ? <Text className="capitalize">{dayLabel(today)}</Text> : null}</Text>
+      <View className="flex-row items-center justify-between gap-3 px-1">
+        <View className="min-w-0 flex-1">
+          <Text className="text-[13px] font-medium text-[#5a7068]">Bonjour,</Text>
+          <Text className="text-[24px] font-extrabold leading-[30px] tracking-[-0.5px] text-[#13302a]" numberOfLines={1}>
+            {firstName || "Bienvenue"}
+          </Text>
+        </View>
+        {planning ? (
+          <View
+            className="shrink-0 flex-row items-center gap-2 rounded-[16px] bg-white px-3.5 py-2.5"
+            style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}
+          >
+            <Icon name={{ ios: "calendar", android: "calendar_today", web: "calendar_today" }} size={15} color={colors.primary} />
+            <Text className="text-[13px] font-semibold capitalize text-[#13302a]">{dayLabel(today)}</Text>
+          </View>
+        ) : null}
+      </View>
 
       {/* Tablette : prochaine prise, journée et semaine à gauche ; rappels, traitements et retours du médecin à droite. */}
       <View className="mt-4">
         <Columns alignHeaders="right" left={<>
-        <View className="overflow-hidden rounded-[26px] bg-[#075a51] p-5" style={cardShadow}>
-          <View className="absolute -right-12 -top-14 h-44 w-44 rounded-full bg-white/5" />
-          <View className="absolute -right-2 top-10 h-24 w-24 rounded-full bg-white/5" />
+        <View className="overflow-hidden rounded-[28px] bg-[#075a51] p-6" style={cardShadow}>
+          <View className="absolute -right-12 -top-14 h-48 w-48 rounded-full bg-white/5" />
+          <View className="absolute -right-2 top-10 h-[106px] w-[106px] rounded-full bg-white/5" />
+          <View className="absolute -left-16 bottom-6 h-32 w-32 rounded-full bg-white/5" />
           <View className="flex-row items-center gap-2">
             <Icon name={{ ios: nextIsNow ? "bell.badge.fill" : "clock.fill", android: nextIsNow ? "notifications_active" : "schedule", web: "schedule" }} size={15} color="#a8e3cf" />
-            <Text className="text-[12px] font-semibold uppercase tracking-[1px] text-[#a8e3cf]">{nextIsNow ? "C’est l’heure" : "Prochaine prise"}</Text>
+            <Text className="text-[11px] font-semibold uppercase tracking-[1.5px] text-[#a8e3cf]">{nextIsNow ? "C’est l’heure" : "Prochaine prise"}</Text>
           </View>
           {next ? (
             <>
-              <Text className="mt-2 text-[40px] font-bold text-white" style={{ fontVariant: ["tabular-nums"] }}>{next.localTime}</Text>
+              <Text className="mt-2 text-[44px] font-bold tracking-[-1px] text-white" style={{ fontVariant: ["tabular-nums"] }}>{next.localTime}</Text>
               <Text className="text-[14px] text-[#cfe9df]">{next.localDate === today ? relativeTime(next.scheduledAt, now) : <Text className="capitalize">{dayLabel(next.localDate, { weekday: "long", day: "numeric", month: "short" })}</Text>} · {next.doses.map((dose) => dose.medication.brandName).join(", ")}</Text>
               {nextIsNow ? (
                 <View className="mt-4">

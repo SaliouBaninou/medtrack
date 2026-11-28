@@ -87,14 +87,14 @@ export default function OtherIntakesScreen() {
   const list = suggestions.filter((item) => !picked || item.label !== picked.label).slice(0, 8);
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-6">
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-7">
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">En plus de mes ordonnances</Text>
-            <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">Ce que je prends en plus</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5a7068]">En plus de mes ordonnances</Text>
+            <Text className="mt-1 text-[26px] font-bold leading-[32px] text-[#13302a]">Ce que je prends en plus</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
+          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-10 w-10 items-center justify-center rounded-[14px] bg-[#edf2ef]">
             <Icon name={{ ios: "xmark", android: "close", web: "close" }} size={14} color={colors.muted} />
           </Pressable>
         </View>
@@ -116,7 +116,7 @@ export default function OtherIntakesScreen() {
         </>}
 
         <SectionHeader title="Ajouter" />
-        <View className="rounded-[22px] bg-white p-4" style={cardShadow}>
+        <View className="rounded-[24px] bg-white p-5" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
           {result ? (
             <View className="mb-4"><Notice tone={result.attention ? "danger" : "primary"} icon={result.attention ? { ios: "exclamationmark.triangle.fill", android: "warning", web: "warning" } : { ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}>{result.message}</Notice></View>
           ) : null}
@@ -126,7 +126,7 @@ export default function OtherIntakesScreen() {
             {CATEGORIES.map((item) => {
               const selected = item === category;
               return <Pressable key={item} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { haptic.select(); setCategory(item); setPicked(null); setResult(null); }}
-                className={`flex-row items-center gap-1.5 rounded-full px-3.5 py-2 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
+                className={`flex-row items-center gap-1.5 rounded-[14px] px-4 py-2.5 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
                 <Icon name={categoryIcons[item]} size={13} color={selected ? "#ffffff" : colors.muted} />
                 <Text className={`text-[13px] font-semibold ${selected ? "text-white" : "text-[#13302a]"}`}>{categoryLabels[item]}</Text>
               </Pressable>;
@@ -136,7 +136,7 @@ export default function OtherIntakesScreen() {
 
           <TextInput value={name} onChangeText={(value) => { setName(value); setPicked(null); setResult(null); }} maxLength={255} autoCorrect={false}
             placeholder={category === "SELF_MEDICATION" ? "Nom du médicament" : "Nom du produit"} placeholderTextColor={colors.faint} accessibilityLabel="Nom"
-            className="mt-4 rounded-[12px] bg-[#f2f6f4] px-3.5 py-3 text-[15px] text-[#13302a]" />
+            className="mt-4 rounded-[14px] bg-[#f2f6f4] px-3.5 py-3 text-[15px] text-[#13302a]" />
           {picked ? (
             <View className="mt-2 flex-row items-center gap-1.5">
               <Icon name={{ ios: "checkmark.seal.fill", android: "verified", web: "verified" }} size={13} color={colors.primary} />
@@ -145,7 +145,7 @@ export default function OtherIntakesScreen() {
           ) : list.length > 0 ? (
             <View className="mt-2 flex-row flex-wrap gap-1.5">
               {list.map((item) => <Pressable key={`${item.ingredientId ?? ""}${item.medicationId ?? ""}`} accessibilityRole="button" accessibilityHint={item.detail ?? undefined}
-                onPress={() => { haptic.select(); setPicked(item); setName(item.label); }} className="rounded-full border border-[#cfdcd6] px-3 py-1.5">
+                onPress={() => { haptic.select(); setPicked(item); setName(item.label); }} className="rounded-[12px] border border-[#cfdcd6] px-3 py-1.5">
                 <Text className="text-[13px] text-[#13302a]">{item.label}</Text>
               </Pressable>)}
             </View>
@@ -157,7 +157,7 @@ export default function OtherIntakesScreen() {
 
           <TextInput value={details} onChangeText={setDetails} multiline textAlignVertical="top" maxLength={1000}
             placeholder="Précisions (facultatif) : quantité, pourquoi vous le prenez…" placeholderTextColor={colors.faint} accessibilityLabel="Précisions"
-            className="mt-4 min-h-[80px] rounded-[12px] bg-[#f2f6f4] px-3.5 py-3 text-[15px] text-[#13302a]" />
+            className="mt-4 min-h-[90px] rounded-[14px] bg-[#f2f6f4] px-3.5 py-3 text-[15px] text-[#13302a]" />
 
           {error ? <View className="mt-3"><Notice tone="danger" icon={{ ios: "exclamationmark.circle.fill", android: "error", web: "error" }}>{error}</Notice></View> : null}
           <View className="mt-4">

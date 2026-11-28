@@ -70,18 +70,18 @@ export default function AlarmScreen() {
   const halo = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0] });
 
   return (
-    <SafeAreaView className="flex-1 bg-[#062f2a]">
+    <SafeAreaView className="flex-1 bg-[#042824]">
       <View className="flex-1 items-center justify-between px-6 pb-6 pt-10">
         <View className="items-center">
           <Text className="text-[13px] font-semibold uppercase tracking-[2px] text-[#8fd6bf]">Alarme de prise</Text>
-          <Text className="mt-2 text-[76px] font-light text-white" style={{ fontVariant: ["tabular-nums"] }}>{time}</Text>
+          <Text className="mt-2 text-[80px] font-extralight text-white" style={{ fontVariant: ["tabular-nums"] }}>{time}</Text>
           <Text className="mt-1 text-[17px] text-[#cfe9df]">C’est l’heure de votre traitement</Text>
         </View>
 
         <View className="items-center justify-center">
-          <Animated.View style={{ position: "absolute", width: 190, height: 190, borderRadius: 95, backgroundColor: "#8fd6bf", opacity: halo, transform: [{ scale }] }} />
-          <Animated.View style={{ transform: [{ scale }] }} className="h-[132px] w-[132px] items-center justify-center rounded-full bg-[#0a7a6a]">
-            <Icon name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={56} color="#ffffff" />
+          <Animated.View style={{ position: "absolute", width: 200, height: 200, borderRadius: 100, backgroundColor: "#8fd6bf", opacity: halo, transform: [{ scale }] }} />
+          <Animated.View style={{ transform: [{ scale }] }} className="h-[140px] w-[140px] items-center justify-center rounded-full bg-[#0a7a6a]">
+            <Icon name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={60} color="#ffffff" />
           </Animated.View>
           <View className="mt-8 items-center gap-1">
             {doses.map((dose) => <Text key={dose.id} className="text-[16px] font-semibold text-white">{dose.medication.brandName} <Text className="font-normal text-[#a8d8c8]">· {dose.doseQuantity} {dose.doseUnit}</Text></Text>)}
@@ -91,7 +91,7 @@ export default function AlarmScreen() {
         <View className="w-full max-w-[420px] gap-4">
           <SlideToStop onComplete={stopAndAnswer} />
           {snoozes < 3 ? (
-            <Pressable accessibilityRole="button" onPress={() => void snooze()} className="min-h-[50px] items-center justify-center rounded-full border border-white/25 active:bg-white/10">
+            <Pressable accessibilityRole="button" onPress={() => void snooze()} className="min-h-[52px] items-center justify-center rounded-[20px] border border-white/25 active:bg-white/10">
               <Text className="text-[16px] font-semibold text-white">Rappeler dans 10 min</Text>
             </Pressable>
           ) : null}
@@ -134,7 +134,7 @@ function SlideToStop({ onComplete }: { onComplete: () => void }) {
       accessibilityLabel="Glisser pour arrêter l’alarme"
       accessibilityActions={[{ name: "activate", label: "Arrêter l’alarme" }]}
       onAccessibilityAction={() => onComplete()}
-      className="h-[72px] justify-center rounded-full bg-white/15 p-1"
+      className="h-[76px] justify-center rounded-[38px] bg-white/15 p-1"
     >
       <Animated.Text style={{ opacity: labelOpacity }} className="absolute self-center text-[17px] font-semibold text-white">Glisser pour arrêter  ›››</Animated.Text>
       <Animated.View {...responder.panHandlers} style={{ transform: [{ translateX: x }], width: KNOB, height: KNOB }} className="items-center justify-center rounded-full bg-white">

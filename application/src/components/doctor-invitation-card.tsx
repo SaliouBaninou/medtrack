@@ -70,9 +70,9 @@ export function DoctorInvitationCard() {
   if (isAssociated !== false) return null;
 
   return (
-    <View className="mt-5 rounded-[26px] border border-[#dcebe4] bg-white p-5">
+    <View className="mt-5 rounded-[28px] border border-[#dcebe4] bg-white p-5">
       <View className="mb-4 flex-row items-center gap-3">
-        <View className="h-11 w-11 items-center justify-center rounded-2xl bg-[#e7f5ef]">
+        <View className="h-12 w-12 items-center justify-center rounded-[18px] bg-[#e7f5ef]">
           <SymbolView name={{ ios: "person.badge.plus", android: "person_add", web: "person_add" }} size={21} tintColor="#087c6b" />
         </View>
         <View className="flex-1">
@@ -95,7 +95,7 @@ export function DoctorInvitationCard() {
         placeholderTextColor="#9aa8a2"
         returnKeyType="done"
         value={code}
-        className="h-[54px] rounded-2xl border border-[#e3ece8] bg-[#f8fbf9] px-4 text-base font-bold tracking-[1.5px] text-[#18352f]"
+        className="h-[56px] rounded-[18px] border border-[#e3ece8] bg-[#f8fbf9] px-4 text-base font-bold tracking-[1.5px] text-[#18352f]"
       />
 
       {feedback && (
@@ -109,7 +109,7 @@ export function DoctorInvitationCard() {
         accessibilityState={{ disabled: isSubmitting }}
         disabled={isSubmitting || code.trim().length < 8}
         onPress={() => void submitCode()}
-        className={`mt-3 min-h-[52px] flex-row items-center justify-center gap-2 rounded-2xl ${isSubmitting || code.trim().length < 8 ? "bg-[#9dbab1]" : "bg-[#087c6b] active:bg-[#075a51]"}`}
+        className={`mt-3 min-h-[54px] flex-row items-center justify-center gap-2 rounded-[18px] ${isSubmitting || code.trim().length < 8 ? "bg-[#9dbab1]" : "bg-[#087c6b] active:bg-[#075a51]"}`}
       >
         {isSubmitting ? (
           <ActivityIndicator color="white" />

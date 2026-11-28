@@ -35,22 +35,22 @@ export function DoseSlotCard({ slot, dateLabel, onAnswered }: { slot: DoseSlot; 
   return (
     <Card className="mb-3">
       <View className="flex-row items-center gap-3">
-        <View className={`items-center justify-center rounded-[14px] px-3 py-2 ${allDone ? "bg-[#e2f3ec]" : answerable.length ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
+        <View className={`items-center justify-center rounded-[16px] px-3.5 py-2.5 ${allDone ? "bg-[#e2f3ec]" : answerable.length ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
           <Text className={`text-[17px] font-bold ${allDone ? "text-[#075a51]" : answerable.length ? "text-white" : "text-[#13302a]"}`} style={{ fontVariant: ["tabular-nums"] }}>{slot.localTime}</Text>
         </View>
         <View className="flex-1">
-          <Text className="text-[15px] font-bold text-[#13302a]">{slot.doses.length > 1 ? `${slot.doses.length} médicaments` : slot.doses[0]?.medication.brandName}</Text>
-          <Text className="mt-0.5 text-[13px] capitalize text-[#5b6e67]">{dateLabel ?? (allDone ? "Renseigné" : upcoming ? "À venir" : "C’est l’heure")}</Text>
+          <Text className="text-[16px] font-bold text-[#13302a]">{slot.doses.length > 1 ? `${slot.doses.length} médicaments` : slot.doses[0]?.medication.brandName}</Text>
+          <Text className="mt-0.5 text-[13px] capitalize text-[#5a7068]">{dateLabel ?? (allDone ? "Renseigné" : upcoming ? "À venir" : "C’est l’heure")}</Text>
         </View>
         {allDone ? <Icon name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }} size={22} color={colors.primary} /> : null}
       </View>
 
-      <View className="mt-3 gap-2.5 border-t border-[#e3ebe7] pt-3">
+      <View className="mt-3 gap-2.5 border-t border-[#edf2ef] pt-3">
         {slot.doses.map((dose) => <DoseLine key={dose.id} dose={dose} />)}
       </View>
 
       {answerable.length > 0 ? (
-        <View className="mt-4 flex-row gap-2">
+        <View className="mt-5 flex-row gap-2.5">
           <View className="flex-1"><Button title={answerable.length > 1 ? "J’ai tout pris" : "J’ai pris"} icon={{ ios: "checkmark", android: "check", web: "check" }} loading={busy} onPress={() => void takeAll()} /></View>
           <View className="flex-1"><Button title={answerable.length > 1 ? "Détailler" : "Pas pris"} variant="secondary" disabled={busy}
             onPress={() => router.push({ pathname: "/dose-response", params: { slot: slot.scheduledAt, action: answerable.length > 1 ? "open" : "not_taken" } })} /></View>
@@ -63,7 +63,7 @@ export function DoseSlotCard({ slot, dateLabel, onAnswered }: { slot: DoseSlot; 
 function DoseLine({ dose }: { dose: Dose }) {
   return (
     <View className="flex-row items-center gap-3">
-      <IconTile name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={30} tone={statusTone[dose.status] === "neutral" ? "neutral" : "primary"} />
+      <IconTile name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={32} tone={statusTone[dose.status] === "neutral" ? "neutral" : "primary"} />
       <View className="flex-1">
         <Text className="text-[14px] font-semibold text-[#13302a]">{dose.medication.brandName}</Text>
         <Text className="text-[12px] text-[#5b6e67]">{doseLabel(dose)}{dose.instructions ? ` · ${dose.instructions}` : ""}</Text>

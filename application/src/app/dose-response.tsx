@@ -95,22 +95,22 @@ export default function DoseResponseScreen() {
   const time = doses[0]?.localTime ?? "";
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-6" nestedScrollEnabled>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-7" nestedScrollEnabled>
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">{time ? `Prise de ${time}` : "Prise"}</Text>
-            <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">{done ? "Réponse enregistrée" : "Avez-vous pris votre traitement ?"}</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5a7068]">{time ? `Prise de ${time}` : "Prise"}</Text>
+            <Text className="mt-1 text-[26px] font-bold leading-[32px] text-[#13302a]">{done ? "Réponse enregistrée" : "Avez-vous pris votre traitement ?"}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
+          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-10 w-10 items-center justify-center rounded-[14px] bg-[#edf2ef]">
             <Icon name={{ ios: "xmark", android: "close", web: "close" }} size={14} color={colors.muted} />
           </Pressable>
         </View>
 
         {loading ? <LoadingState label="Chargement de la prise…" rows={2} />
           : done ? (
-            <View className="mt-6 items-center rounded-[22px] bg-white p-6" style={cardShadow}>
-              <IconTile name={{ ios: "checkmark", android: "check", web: "check" }} size={60} />
+            <View className="mt-6 items-center rounded-[24px] bg-white p-7" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
+              <IconTile name={{ ios: "checkmark", android: "check", web: "check" }} size={64} />
               <Text className="mt-4 text-center text-[17px] font-bold text-[#13302a]">{done}</Text>
               <View className="mt-4 w-full gap-2">
                 {doses.map((dose) => <View key={dose.id} className="flex-row items-center justify-between"><Text className="text-[14px] text-[#13302a]">{dose.medication.brandName}</Text><Pill tone={statusTone[dose.status]} label={statusLabels[dose.status]} /></View>)}
@@ -129,7 +129,7 @@ export default function DoseResponseScreen() {
                 const choice = choices[dose.id];
                 const open = isAnswerable(dose) && choice;
                 return (
-                  <View key={dose.id} className="mt-4 rounded-[22px] bg-white p-4" style={cardShadow}>
+                  <View key={dose.id} className="mt-4 rounded-[24px] bg-white p-4" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
                     <View className="flex-row items-center gap-3">
                       <IconTile name={{ ios: "pills.fill", android: "medication", web: "medication" }} size={40} />
                       <View className="flex-1">
@@ -153,7 +153,7 @@ export default function DoseResponseScreen() {
                               return (
                                 <Pressable key={code} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
                                   onPress={() => { haptic.select(); update(dose.id, { reasons: selected ? choice.reasons.filter((item) => item !== code) : [...choice.reasons, code] }); }}
-                                  className={`flex-row items-center gap-1.5 rounded-full px-3.5 py-2 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
+                                  className={`flex-row items-center gap-1.5 rounded-[14px] px-4 py-2.5 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
                                   {selected ? <Icon name={{ ios: "checkmark", android: "check", web: "check" }} size={11} color="#ffffff" /> : null}
                                   <Text className={`text-[13px] font-semibold ${selected ? "text-white" : "text-[#13302a]"}`}>{reasonLabels[code]}</Text>
                                 </Pressable>
@@ -161,7 +161,7 @@ export default function DoseResponseScreen() {
                             })}
                           </View>
                           {choice.reasons.includes("OTHER") && <TextInput value={choice.other} onChangeText={(other) => update(dose.id, { other })} placeholder="Précisez la raison" placeholderTextColor={colors.faint} accessibilityLabel="Autre raison"
-                            className="mt-3 min-h-[48px] rounded-[12px] bg-[#f2f6f4] px-3.5 text-[15px] text-[#13302a]" />}
+                            className="mt-3 min-h-[48px] rounded-[14px] bg-[#f2f6f4] px-3.5 text-[15px] text-[#13302a]" />}
                           {choice.reasons.includes("SIDE_EFFECT") && <View className="mt-3"><Notice tone="accent" icon={{ ios: "cross.case.fill", android: "emergency", web: "emergency" }}>Votre médecin verra ce motif. En cas de réaction grave, appelez immédiatement les urgences.</Notice></View>}
                         </View>
                       )}

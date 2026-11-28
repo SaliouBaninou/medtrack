@@ -55,9 +55,9 @@ export default function TreatmentScreen() {
     <View key={date}>
       {/* Sur tablette, la colonne a déjà son titre « 7 prochains jours » : chaque jour devient un sous-titre. */}
       {twoColumns ? <Text className={`mb-2 px-1 text-[13px] font-semibold capitalize text-[#13302a] ${dayIndex === 0 ? "" : "mt-4"}`}>{dayLabel(date)}</Text> : <SectionHeader title={dayLabel(date)} />}
-      <View className="overflow-hidden rounded-[22px] bg-white">
+      <View className="overflow-hidden rounded-[22px] bg-white" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
         {upcoming.filter((slot) => slot.localDate === date).map((slot, index, list) => (
-          <View key={slot.scheduledAt} className={`flex-row gap-4 px-4 py-3.5 ${index < list.length - 1 ? "border-b border-[#e3ebe7]" : ""}`}>
+          <View key={slot.scheduledAt} className={`flex-row gap-4 px-4 py-4 ${index < list.length - 1 ? "border-b border-[#e3ebe7]" : ""}`}>
             <Text className="w-12 text-[15px] font-bold text-[#0a7a6a]" style={{ fontVariant: ["tabular-nums"] }}>{slot.localTime}</Text>
             <View className="flex-1 gap-0.5">
               {slot.doses.map((dose) => <Text key={dose.id} className="text-[14px] text-[#13302a]">{dose.medication.brandName} <Text className="text-[#5b6e67]">· {dose.doseQuantity} {dose.doseUnit}</Text></Text>)}
@@ -109,11 +109,11 @@ export default function TreatmentScreen() {
 function QuickAction({ icon, tone, title, subtitle, onPress }: { icon: IconName; tone: Tone; title: string; subtitle: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${title} : ${subtitle}`} onPress={() => { haptic.tap(); onPress(); }} android_ripple={{ color: "#e2f3ec" }}
-      className="min-h-[96px] flex-1 justify-between rounded-[20px] bg-white p-3.5 active:bg-[#f2f6f4]" style={cardShadow}>
-      <IconTile name={icon} tone={tone} size={34} />
-      <View className="mt-2">
-        <Text className="text-[15px] font-bold text-[#13302a]">{title}</Text>
-        <Text className="mt-0.5 text-[12px] leading-[16px] text-[#5b6e67]">{subtitle}</Text>
+      className="min-h-[100px] flex-1 justify-between rounded-[22px] bg-white p-4 active:scale-[0.98] active:bg-[#f2f6f4]" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
+      <IconTile name={icon} tone={tone} size={36} />
+      <View className="mt-2.5">
+        <Text className="text-[16px] font-bold text-[#13302a]">{title}</Text>
+        <Text className="mt-0.5 text-[12px] leading-[16px] text-[#5a7068]">{subtitle}</Text>
       </View>
     </Pressable>
   );

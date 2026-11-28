@@ -51,7 +51,7 @@ export default function ConsentScreen() {
       <ScrollView contentContainerClassName="px-5 pb-10 pt-6">
         <View className="mx-auto w-full max-w-[560px]">
           <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Vos données</Text>
-          <Text className="mt-1 text-[28px] font-extrabold leading-9 tracking-[-0.6px] text-[#18352f]">Votre consentement</Text>
+          <Text className="mt-1 text-[30px] font-extrabold leading-9 tracking-[-0.6px] text-[#18352f]">Votre consentement</Text>
           <Text className="mt-2 text-[14px] leading-5 text-[#71827c]">Des accords distincts : le premier est nécessaire pour utiliser MedTrack, les suivants sont libres.</Text>
 
           {!state && !loadError ? <LoadingState label="Chargement du texte de consentement…" rows={2} /> : null}

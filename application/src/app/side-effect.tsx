@@ -73,14 +73,14 @@ export default function SideEffectScreen() {
   }
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-6" nestedScrollEnabled>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.background }} keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-10 pt-7" nestedScrollEnabled>
       <View className="mx-auto w-full max-w-[560px]">
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5b6e67]">Effet indésirable</Text>
-            <Text className="mt-1 text-[24px] font-bold leading-[30px] text-[#13302a]">{done ? "Déclaration envoyée" : "Que ressentez-vous ?"}</Text>
+            <Text className="text-[13px] font-semibold uppercase tracking-[0.6px] text-[#5a7068]">Effet indésirable</Text>
+            <Text className="mt-1 text-[26px] font-bold leading-[32px] text-[#13302a]">{done ? "Déclaration envoyée" : "Que ressentez-vous ?"}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-9 w-9 items-center justify-center rounded-full bg-[#e6ece9]">
+          <Pressable accessibilityRole="button" accessibilityLabel="Fermer" hitSlop={12} onPress={() => router.back()} className="h-10 w-10 items-center justify-center rounded-[14px] bg-[#edf2ef]">
             <Icon name={{ ios: "xmark", android: "close", web: "close" }} size={14} color={colors.muted} />
           </Pressable>
         </View>
@@ -90,34 +90,34 @@ export default function SideEffectScreen() {
         </View>
 
         {done ? (
-          <View className="mt-5 items-center rounded-[22px] bg-white p-6" style={cardShadow}>
-            <IconTile name={{ ios: "checkmark", android: "check", web: "check" }} size={60} />
+          <View className="mt-5 items-center rounded-[24px] bg-white p-7" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
+            <IconTile name={{ ios: "checkmark", android: "check", web: "check" }} size={64} />
             <Text className="mt-4 text-center text-[16px] font-bold text-[#13302a]">Votre médecin a été prévenu.</Text>
             <Text className="mt-1 text-center text-[14px] text-[#5b6e67]">N’arrêtez pas votre traitement sans son avis.</Text>
             <View className="mt-5 w-full"><Button title="Fermer" onPress={() => router.back()} /></View>
           </View>
         ) : (
-          <View className="mt-5 rounded-[22px] bg-white p-4" style={cardShadow}>
+          <View className="mt-5 rounded-[24px] bg-white p-5" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>
             {!doseId && medications.length > 0 && <>
               <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Médicament concerné</Text>
               <View className="mb-4 flex-row flex-wrap gap-2">
                 {[{ id: "", name: "Je ne sais pas" }, ...medications].map((item) => {
                   const selected = (medicationId ?? "") === item.id;
                   return <Pressable key={item.id || "unknown"} accessibilityRole="radio" accessibilityState={{ selected }} onPress={() => { haptic.select(); setMedicationId(item.id || null); }}
-                    className={`rounded-full px-3.5 py-2 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
+                    className={`rounded-[14px] px-4 py-2.5 ${selected ? "bg-[#0a7a6a]" : "bg-[#eef2f0]"}`}>
                     <Text className={`text-[13px] font-semibold ${selected ? "text-white" : "text-[#13302a]"}`}>{item.name}</Text>
                   </Pressable>;
                 })}
               </View>
             </>}
 
-            <Text className="mb-2 text-[13px] font-semibold text-[#5b6e67]">Gravité ressentie</Text>
+            <Text className="mb-2.5 text-[13px] font-semibold text-[#5b6e67]">Gravité ressentie</Text>
             <Segmented<Severity> accessibilityLabel="Gravité" value={severity} onChange={setSeverity}
               options={[{ value: "MILD", label: "Léger" }, { value: "MODERATE", label: "Modéré" }, { value: "SEVERE", label: "Sévère" }]} />
 
             <TextInput value={description} onChangeText={setDescription} multiline textAlignVertical="top" maxLength={2000}
               placeholder="Décrivez ce que vous ressentez : nausées, vertiges, éruption…" placeholderTextColor={colors.faint} accessibilityLabel="Description"
-              className="mt-4 min-h-[110px] rounded-[12px] bg-[#f2f6f4] px-3.5 py-3 text-[15px] text-[#13302a]" />
+              className="mt-4 min-h-[120px] rounded-[14px] bg-[#f2f6f4] px-3.5 py-3 text-[15px] text-[#13302a]" />
             <View className="mt-1 border-b border-[#e3ebe7]"><DateField label="Depuis le" value={startedOn} onChange={setStartedOn} /></View>
 
             {error ? <View className="mt-3"><Notice tone="danger" icon={{ ios: "exclamationmark.circle.fill", android: "error", web: "error" }}>{error}</Notice></View> : null}

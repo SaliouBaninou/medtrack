@@ -12,7 +12,7 @@ export function TabStack({ title }: { title: string }) {
     <Stack
       screenOptions={{
         headerTintColor: colors.primary,
-        headerTitleStyle: { color: colors.ink },
+        headerTitleStyle: { color: colors.ink, fontWeight: "700" },
         headerShadowVisible: false,
         headerStyle: { backgroundColor: colors.background },
         contentStyle: { backgroundColor: colors.background },
@@ -20,7 +20,7 @@ export function TabStack({ title }: { title: string }) {
           ios: {
             headerLargeTitleEnabled: true,
             headerLargeStyle: { backgroundColor: colors.background },
-            headerLargeTitleStyle: { color: colors.ink },
+            headerLargeTitleStyle: { color: colors.ink, fontWeight: "800" },
           },
           default: {},
         }),
