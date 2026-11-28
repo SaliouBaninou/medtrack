@@ -1,16 +1,19 @@
 import { Router } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import type { infer as Infer } from "zod";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { consultation, doctor, medicalHistory, medicalRecord, patient, patientAllergy, patientDiagnosis, user, vitalSign } from "../db/schema.js";
+import { consultation, doctor, medicalHistory, medicalRecord, medicalRecordRevision, patient, patientAllergy, patientDiagnosis, user, vitalSign } from "../db/schema.js";
+import type { BatchItem } from "drizzle-orm/batch";
+import { auditStatement } from "../services/audit.js";
+import { diffEntry, toColumnValues } from "../services/record-revision.rules.js";
 import { loadPatientAccess } from "../services/patient-access.js";
 import { recordAudit } from "../services/audit.js";
 import { requireAuthentication, requireRole } from "../middleware/authentication.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { validate } from "../utils/schema-validator.js";
-import { createAllergySchema, createConsultationSchema, createDiagnosisSchema, createHistorySchema, createVitalSignSchema, patientIdParam } from "../zod-schema/medical-records.js";
+import { createAllergySchema, createConsultationSchema, createDiagnosisSchema, createHistorySchema, createVitalSignSchema, entryParams, patientIdParam, updateAllergySchema, updateConsultationSchema, updateDiagnosisSchema, updateHistorySchema, updateVitalSignSchema } from "../zod-schema/medical-records.js";
 
 const router = Router();
 type ScopedTable = { patientId: PgColumn; etablissementId: PgColumn };
@@ -37,8 +40,12 @@ router.get("/patients/:patientId/medical-record", requireAuthentication, require
     const consultations = await db.select({ consultation, doctorName: user.name, diagnosis: { id: patientDiagnosis.id, name: patientDiagnosis.name, certainty: patientDiagnosis.certainty } }).from(consultation).innerJoin(doctor, eq(consultation.doctorId, doctor.id)).innerJoin(user, eq(doctor.userId, user.id)).leftJoin(patientDiagnosis, eq(consultation.diagnosisId, patientDiagnosis.id)).where(recordScope(consultation, access.patientId, etablissementFilter)).orderBy(desc(consultation.occurredAt));
     const diagnoses = await db.select().from(patientDiagnosis).where(recordScope(patientDiagnosis, access.patientId, etablissementFilter)).orderBy(desc(patientDiagnosis.createdAt));
     const measurements = await db.select().from(vitalSign).where(recordScope(vitalSign, access.patientId, etablissementFilter)).orderBy(desc(vitalSign.measuredAt));
+    // Nombre de corrections par entrée : l'interface signale une entrée corrigée et propose son historique.
+    const revisionRows = await db.select({ entityId: medicalRecordRevision.entityId, count: sql<number>`count(*)::int` }).from(medicalRecordRevision)
+      .where(recordScope(medicalRecordRevision, access.patientId, etablissementFilter)).groupBy(medicalRecordRevision.entityId);
+    const revisionCounts = Object.fromEntries(revisionRows.map((row) => [row.entityId, row.count]));
     await writeAudit(access, getActor(res)!, "READ", "MEDICAL_RECORD", record?.id);
-    return res.json({ success: true, patient: identity, record: record ?? null, histories, allergies, consultations, diagnoses, vitalSigns: measurements });
+    return res.json({ success: true, patient: identity, record: record ?? null, histories, allergies, consultations, diagnoses, vitalSigns: measurements, revisionCounts });
   } catch (error) {
     console.error("Medical record read failed");
     return res.status(500).json({ success: false, message: "Impossible de charger le dossier médical." });
@@ -117,6 +124,67 @@ router.post("/patients/:patientId/vital-signs", requireAuthentication, requireRo
     await writeAudit(access, getActor(res)!, "CREATE", "VITAL_SIGN", item!.id);
     return res.status(201).json({ success: true, item });
   } catch (error) { console.error("Vital sign creation failed"); return res.status(500).json({ success: false, message: "Impossible d'enregistrer cette mesure." }); }
+});
+
+// ===== Corrections des entrées (médecin qui suit le patient, entrées produites dans son établissement) =====
+// Une entrée n'est jamais réécrite sans trace : les anciennes valeurs, le motif et l'auteur vont dans medical_record_revision.
+type EditableTable = typeof medicalHistory | typeof patientAllergy | typeof patientDiagnosis | typeof consultation | typeof vitalSign;
+type Editable = { path: string; table: EditableTable; entityType: string; label: string; schema: import("zod").ZodType; fields: readonly string[]; timestamps?: readonly string[] };
+const editables: Editable[] = [
+  { path: "medical-history", table: medicalHistory, entityType: "MEDICAL_HISTORY", label: "Antécédent", schema: updateHistorySchema, fields: ["type", "description", "startedAt", "endedAt", "status", "notes"] },
+  { path: "allergies", table: patientAllergy, entityType: "ALLERGY", label: "Allergie", schema: updateAllergySchema, fields: ["allergyType", "substance", "manifestations", "severity", "discoveredAt", "informationSource", "status", "notes"] },
+  { path: "diagnoses", table: patientDiagnosis, entityType: "DIAGNOSIS", label: "Diagnostic", schema: updateDiagnosisSchema, fields: ["name", "code", "description", "diagnosedAt", "status", "certainty", "notes"] },
+  { path: "consultations", table: consultation, entityType: "CONSULTATION", label: "Consultation", schema: updateConsultationSchema, fields: ["occurredAt", "reason", "diagnosisId", "symptoms", "history", "examination", "diagnosticHypothesis", "conclusion", "plan", "recommendations"], timestamps: ["occurredAt"] },
+  { path: "vital-signs", table: vitalSign, entityType: "VITAL_SIGN", label: "Mesure", schema: updateVitalSignSchema, fields: ["measurementType", "value", "unit", "measuredAt", "notes"], timestamps: ["measuredAt"] },
+];
+
+for (const editable of editables) {
+  router.patch(`/patients/:patientId/${editable.path}/:entryId`, requireAuthentication, requireRole("medecin"), validate({ params: entryParams, body: editable.schema }), async (req, res) => {
+    try {
+      const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor"]);
+      if (!access.allowed || access.as !== "doctor") return res.status(404).json(notFound);
+      const table = editable.table;
+      const [current] = await db.select().from(table).where(and(eq(table.id, String(req.params.entryId)), eq(table.patientId, access.patientId), eq(table.etablissementId, access.etablissementId))).limit(1);
+      if (!current) return res.status(404).json({ success: false, message: `${editable.label} introuvable dans votre établissement.` });
+
+      const { reason: correctionReason, consultationReason, ...rest } = req.body as Record<string, unknown> & { reason: string; consultationReason?: string };
+      // Le motif de la consultation s'appelle `consultationReason` dans la requête, `reason` étant le motif de la correction.
+      const changes = editable.entityType === "CONSULTATION" ? { ...rest, reason: consultationReason } : rest;
+      if (editable.entityType === "CONSULTATION" && typeof changes.diagnosisId === "string") {
+        const [diagnosis] = await db.select({ id: patientDiagnosis.id }).from(patientDiagnosis).where(and(eq(patientDiagnosis.id, changes.diagnosisId), eq(patientDiagnosis.patientId, access.patientId))).limit(1);
+        if (!diagnosis) return res.status(400).json({ success: false, message: "Le diagnostic sélectionné n’appartient pas à ce patient." });
+      }
+      const diff = diffEntry(current as Record<string, unknown>, changes, editable.fields, editable.timestamps);
+      if (!diff.changedFields.length) return res.status(400).json({ success: false, code: "NO_CHANGE", message: "Aucune modification par rapport à l’entrée actuelle." });
+
+      const actor = res.locals.user!.id;
+      const [, , [item]] = await db.batch([
+        db.insert(medicalRecordRevision).values({ patientId: access.patientId, etablissementId: access.etablissementId, entityType: editable.entityType, entityId: current.id, changedFields: diff.changedFields, previousValues: diff.previousValues, newValues: diff.newValues, reason: correctionReason, actorUserId: actor }),
+        auditStatement({ actorUserId: actor, actorRole: res.locals.user!.role ?? null, patientId: access.patientId, etablissementId: access.etablissementId, action: "UPDATE", entityType: editable.entityType, entityId: current.id, metadata: { changedFields: diff.changedFields } }),
+        db.update(table).set(toColumnValues(diff.newValues, editable.timestamps)).where(eq(table.id, current.id)).returning(),
+      ] as unknown as [BatchItem<"pg">, BatchItem<"pg">, BatchItem<"pg">]) as unknown as [unknown, unknown, Record<string, unknown>[]];
+      return res.json({ success: true, item, changedFields: diff.changedFields });
+    } catch (error) {
+      console.error("Medical record correction failed", error);
+      return res.status(500).json({ success: false, message: "Impossible d’enregistrer la correction." });
+    }
+  });
+}
+
+/** Historique des corrections d'une entrée : lecture pour le médecin et le stagiaire affecté, dans leur établissement. */
+router.get("/patients/:patientId/revisions/:entryId", requireAuthentication, requireRole("medecin", "stagiaire"), validate({ params: entryParams }), async (req, res) => {
+  try {
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern"]);
+    if (!access.allowed || access.as === "patient") return res.status(404).json(notFound);
+    const revisions = await db.select({ revision: medicalRecordRevision, actorName: user.name }).from(medicalRecordRevision)
+      .innerJoin(user, eq(medicalRecordRevision.actorUserId, user.id))
+      .where(and(eq(medicalRecordRevision.patientId, access.patientId), eq(medicalRecordRevision.entityId, String(req.params.entryId)), eq(medicalRecordRevision.etablissementId, access.etablissementId)))
+      .orderBy(desc(medicalRecordRevision.createdAt));
+    return res.json({ success: true, revisions: revisions.map(({ revision, actorName }) => ({ ...revision, actorName })) });
+  } catch (error) {
+    console.error("Revision history read failed", error);
+    return res.status(500).json({ success: false, message: "Impossible de charger l’historique des corrections." });
+  }
 });
 
 router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("medecin", "stagiaire"), validate({ params: patientIdParam }), async (req, res) => {
