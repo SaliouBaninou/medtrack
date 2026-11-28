@@ -9,13 +9,14 @@ import EtablissementAdmins from "./pages/admin/EtablissementAdmins.tsx"
 import Patients from "./pages/admin/Patients.tsx"
 import Doctors from "./pages/admin/Doctors.tsx"
 import Interns from "./pages/admin/Interns.tsx"
+import Psychologists from "./pages/admin/Psychologists.tsx"
 import InternPatients from "./pages/intern/Patients.tsx"
 import MonProfil from "./pages/admin/MonProfil.tsx"
 import Interactions from "./pages/shared/Interactions"
 import Statistics from "./pages/admin/Statistics"
 import AuditLog from "./pages/admin/AuditLog.tsx"
 import AdminLayout from "./pages/layouts/admin-layout.tsx"
-import DoctorLayout, { InternLayout } from "./pages/layouts/doctor-layout.tsx"
+import DoctorLayout, { InternLayout, PsychologistLayout } from "./pages/layouts/doctor-layout.tsx"
 import DoctorHome from "./pages/doctor/Home.tsx"
 import DoctorPatients from "./pages/doctor/Patients.tsx"
 import Treatments from "./pages/doctor/Treatments.tsx"
@@ -33,7 +34,7 @@ import ProtectedRoute from "./components/auth/ProtectedRoute.tsx"
 
 import { createBrowserRouter, RouterProvider, Outlet, Navigate } from "react-router"
 import AdminRoute, { AdminOnlyRoute, SuperadminRoute } from "./components/admin/RoleRoute.tsx"
-import DoctorRoute, { InternRoute } from "./components/doctor/DoctorRoute.tsx"
+import DoctorRoute, { InternRoute, PsychologistRoute } from "./components/doctor/DoctorRoute.tsx"
 import { NuqsAdapter } from "nuqs/adapters/react-router/v8"
 
 function RootLayout() {
@@ -90,6 +91,18 @@ const router = createBrowserRouter([
             }],
           },
           {
+            element: <PsychologistRoute />,
+            children: [{
+              path: "/psychologue",
+              Component: PsychologistLayout,
+              children: [
+                { index: true, element: <Navigate to="patients" replace /> },
+                { path: "patients", element: <InternPatients space="psychologist" /> },
+                { path: "patients/:patientId/dossier", Component: MedicalRecord },
+              ],
+            }],
+          },
+          {
             element: <AdminRoute />,
             children: [
               {
@@ -107,7 +120,7 @@ const router = createBrowserRouter([
                       { path: "etablissements/:id/admins", Component: EtablissementAdmins },
                     ],
                   },
-                  { element: <AdminOnlyRoute />, children: [{ path: "medecins", Component: Doctors }, { path: "stagiaires", Component: Interns }] },
+                  { element: <AdminOnlyRoute />, children: [{ path: "medecins", Component: Doctors }, { path: "stagiaires", Component: Interns }, { path: "psychologues", Component: Psychologists }] },
                   {
                     path: "patients",
                     Component: Patients,

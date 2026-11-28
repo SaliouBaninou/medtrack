@@ -1,5 +1,5 @@
 import { Outlet } from "react-router"
-import { DoctorSidebar, InternSidebar } from "@/components/doctor/doctor-sidebar"
+import { DoctorSidebar, InternSidebar, PsychologistSidebar } from "@/components/doctor/doctor-sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
@@ -9,6 +9,10 @@ export default function DoctorLayout() {
 
 export function InternLayout() {
   return <ProfessionalLayout sidebar={<InternSidebar variant="inset" />} />
+}
+
+export function PsychologistLayout() {
+  return <ProfessionalLayout sidebar={<PsychologistSidebar variant="inset" />} />
 }
 
 function ProfessionalLayout({ sidebar }: { sidebar: React.ReactNode }) {

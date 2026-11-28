@@ -8,6 +8,7 @@ import {
   patientRole,
   medecinRole,
   stagiaireRole,
+  psychologueRole,
 } from "./permissions";
 
 export const authClient = createAuthClient({
@@ -23,6 +24,7 @@ export const authClient = createAuthClient({
         patient: patientRole,
         medecin: medecinRole,
         stagiaire: stagiaireRole,
+        psychologue: psychologueRole,
       },
     }),
   ],

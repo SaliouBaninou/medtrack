@@ -12,5 +12,6 @@ export function getDashboardPath(role?: string | null): string {
   if (roles.includes("superadmin") || roles.includes("admin")) return "/admin"
   if (roles.includes("medecin")) return "/medecin"
   if (roles.includes("stagiaire")) return "/stagiaire"
+  if (roles.includes("psychologue")) return "/psychologue"
   return "/"
 }

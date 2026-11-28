@@ -34,3 +34,7 @@ export const medecinRole = accessControl.newRole({
 export const stagiaireRole = accessControl.newRole({
   etablissement: ["read"],
 });
+
+export const psychologueRole = accessControl.newRole({
+  etablissement: ["read"],
+});

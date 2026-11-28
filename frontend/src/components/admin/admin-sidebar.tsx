@@ -1,7 +1,6 @@
 import * as React from "react"
 
 import { NavMain } from "@/components/nav-main"
-import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
 import {
   Sidebar,
@@ -14,20 +13,14 @@ import {
 } from "@/components/ui/sidebar"
 import {
   LayoutDashboardIcon,
-  ListIcon,
   ChartBarIcon,
-  FolderIcon,
   UsersIcon,
-  Settings2Icon,
-  CircleHelpIcon,
-  SearchIcon,
-  FileChartColumnIcon,
-  FileIcon,
   HospitalIcon,
   HeartPulseIcon,
   UserRoundIcon,
   PillIcon,
   GraduationCapIcon,
+  BrainIcon,
   ShieldCheckIcon,
   FlaskConicalIcon,
 } from "lucide-react"
@@ -43,29 +36,24 @@ const data = {
       icon: <LayoutDashboardIcon />,
     },
     {
-      title: "Cycles de soins",
-      url: "#",
-      icon: <ListIcon />,
-    },
-    {
       title: "Statistiques",
       url: "/admin/statistiques",
       icon: <ChartBarIcon />,
     },
     {
-      title: "Dossiers",
-      url: "#",
-      icon: <FolderIcon />,
-    },
-    {
-      title: "Équipes médicales",
-      url: "#",
+      title: "Médecins",
+      url: "/admin/medecins",
       icon: <UsersIcon />,
     },
     {
       title: "Stagiaires",
       url: "/admin/stagiaires",
       icon: <GraduationCapIcon />,
+    },
+    {
+      title: "Psychologues",
+      url: "/admin/psychologues",
+      icon: <BrainIcon />,
     },
     {
       title: "Patients",
@@ -88,38 +76,11 @@ const data = {
       icon: <ShieldCheckIcon />,
     },
   ],
-  navSecondary: [
-    {
-      title: "Paramètres",
-      url: "#",
-      icon: <Settings2Icon />,
-    },
-    {
-      title: "Assistance",
-      url: "#",
-      icon: <CircleHelpIcon />,
-    },
-    {
-      title: "Recherche globale",
-      url: "#",
-      icon: <SearchIcon />,
-    },
-  ],
   structures: [
     {
       name: "Établissements",
       url: "/admin/etablissements",
       icon: <HospitalIcon />,
-    },
-    {
-      name: "Rapports d'activité",
-      url: "#",
-      icon: <FileChartColumnIcon />,
-    },
-    {
-      name: "Documents administratifs",
-      url: "#",
-      icon: <FileIcon />,
     },
   ],
 }
@@ -128,10 +89,7 @@ export function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
   const { data: session } = authClient.useSession()
   const roles = String(session?.user.role ?? "").split(",").map((role) => role.trim())
   const navMain = data.navMain
-    .map((item) => item.title === "Équipes médicales"
-      ? { ...item, title: "Médecins", url: "/admin/medecins" }
-      : item)
-    .filter((item) => !["Médecins", "Stagiaires"].includes(item.title) || roles.includes("admin"))
+    .filter((item) => !["Médecins", "Stagiaires", "Psychologues"].includes(item.title) || roles.includes("admin"))
   const structures = roles.includes("superadmin")
     ? data.structures
     : data.structures.filter((item) => item.name !== "Établissements")
@@ -159,7 +117,7 @@ export function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
       <SidebarContent>
         <NavMain items={navMain} />
         <NavStructures items={structures} />
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
+        
       </SidebarContent>
       <SidebarFooter>
         <NavUser />

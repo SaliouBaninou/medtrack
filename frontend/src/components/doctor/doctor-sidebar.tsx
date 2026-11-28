@@ -27,6 +27,14 @@ export function DoctorSidebar(props: React.ComponentProps<typeof Sidebar>) {
   return <ProfessionalSidebar links={doctorLinks} homeUrl="/medecin" spaceLabel="Espace médecin" {...props} />
 }
 
+const psychologistLinks: NavItem[] = [
+  { title: "Mes patients", url: "/psychologue/patients", icon: <UsersRound /> },
+]
+
+export function PsychologistSidebar(props: React.ComponentProps<typeof Sidebar>) {
+  return <ProfessionalSidebar links={psychologistLinks} homeUrl="/psychologue" spaceLabel="Espace psychologue" {...props} />
+}
+
 export function InternSidebar(props: React.ComponentProps<typeof Sidebar>) {
   return <ProfessionalSidebar links={internLinks} homeUrl="/stagiaire" spaceLabel="Espace stagiaire" {...props} />
 }
