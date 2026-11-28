@@ -3,6 +3,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { timestamps } from "./columns.helpers.js";
+import { OI_CERTAINTIES, OI_CONDITION_CODES, OI_STATUSES } from "../services/opportunistic-infection.rules.js";
 import { randomUUID } from "node:crypto";
 
 export const user = pgTable("user", {
@@ -144,3 +145,12 @@ export const hivDiagnosticTest = pgTable("hiv_diagnostic_test", { id: text("id")
 
 /** Stade clinique OMS (1 à 4), évalué à une date. Retiré (motif) en cas d'erreur, jamais effacé. */
 export const hivClinicalStage = pgTable("hiv_clinical_stage", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), stage: integer("stage").notNull(), assessedOn: date("assessed_on", { mode: "string" }).notNull(), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), retractedAt: timestamp("retracted_at", { withTimezone: true }), retractedByUserId: text("retracted_by_user_id").references(() => user.id, { onDelete: "restrict" }), retractionReason: text("retraction_reason") }, (t) => [index("hiv_clinical_stage_patient_idx").on(t.patientId, t.assessedOn), check("hiv_clinical_stage_check", sql`${t.stage} BETWEEN 1 AND 4`)]);
+
+/**
+ * Infections et affections opportunistes (P2.6) : un épisode par ligne, rattaché à l'établissement.
+ * Corrigé avec motif (historique des corrections) ; une saisie erronée est retirée (motif), jamais effacée.
+ */
+export const oiCondition = pgEnum("oi_condition", OI_CONDITION_CODES);
+export const oiCertainty = pgEnum("oi_certainty", OI_CERTAINTIES);
+export const oiStatus = pgEnum("oi_status", OI_STATUSES);
+export const opportunisticInfection = pgTable("opportunistic_infection", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), condition: oiCondition("condition").notNull(), otherName: varchar("other_name", { length: 255 }), certainty: oiCertainty("certainty").notNull(), status: oiStatus("status").notNull().default("ACTIVE"), site: varchar("site", { length: 255 }), diagnosisMethod: varchar("diagnosis_method", { length: 500 }), onsetOn: date("onset_on", { mode: "string" }), diagnosedOn: date("diagnosed_on", { mode: "string" }).notNull(), endedOn: date("ended_on", { mode: "string" }), treatment: text("treatment"), treatmentStartedOn: date("treatment_started_on", { mode: "string" }), treatmentEndedOn: date("treatment_ended_on", { mode: "string" }), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(), retractedAt: timestamp("retracted_at", { withTimezone: true }), retractedByUserId: text("retracted_by_user_id").references(() => user.id, { onDelete: "restrict" }), retractionReason: text("retraction_reason") }, (t) => [index("opportunistic_infection_patient_idx").on(t.patientId, t.diagnosedOn), check("opportunistic_infection_other_check", sql`${t.condition} <> 'OTHER' OR ${t.otherName} IS NOT NULL`), check("opportunistic_infection_end_check", sql`(${t.status} = 'ACTIVE') = (${t.endedOn} IS NULL)`), check("opportunistic_infection_dates_check", sql`(${t.endedOn} IS NULL OR ${t.endedOn} >= ${t.diagnosedOn}) AND (${t.onsetOn} IS NULL OR ${t.onsetOn} <= ${t.diagnosedOn}) AND (${t.treatmentEndedOn} IS NULL OR (${t.treatmentStartedOn} IS NOT NULL AND ${t.treatmentEndedOn} >= ${t.treatmentStartedOn}))`)]);
