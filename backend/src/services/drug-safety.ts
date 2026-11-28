@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql, notInArray } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   activeIngredient, contraindication, drugInformationSource, drugInteraction, medication, medicationIngredient,
@@ -22,14 +22,16 @@ export const loadMedInfos = async (ids: string[], activeOnly: boolean): Promise<
 };
 
 /** Médicaments des lignes en vigueur des ordonnances actives ou en pause du patient. */
-export const loadCurrentTreatmentMedicationIds = async (patientId: string, excludePrescriptionId?: string) => {
+/** Exclusion : l'ordonnance en cours de modification, et celle qu'un renouvellement va remplacer. */
+export const loadCurrentTreatmentMedicationIds = async (patientId: string, excludePrescriptionId?: string | string[]) => {
+  const excluded = (Array.isArray(excludePrescriptionId) ? excludePrescriptionId : [excludePrescriptionId]).filter((id): id is string => Boolean(id));
   const rows = await db.selectDistinct({ medicationId: prescriptionItem.medicationId }).from(prescriptionItem)
     .innerJoin(prescription, eq(prescriptionItem.prescriptionId, prescription.id))
     .where(and(
       eq(prescription.patientId, patientId),
       inArray(prescription.status, ["ACTIVE", "PAUSED"]),
       isNull(prescriptionItem.validTo),
-      excludePrescriptionId ? ne(prescription.id, excludePrescriptionId) : undefined,
+      excluded.length ? notInArray(prescription.id, excluded) : undefined,
     ));
   return rows.map((row) => row.medicationId);
 };
@@ -76,7 +78,7 @@ export const loadAllergies = (patientId: string) =>
   db.select({ id: patientAllergy.id, substance: patientAllergy.substance, allergyType: patientAllergy.allergyType, status: patientAllergy.status })
     .from(patientAllergy).where(eq(patientAllergy.patientId, patientId));
 
-export const checkPrescriptionSafety = async (params: { patientId: string | null; medicationIds: string[]; excludePrescriptionId?: string }): Promise<SafetyReport> => {
+export const checkPrescriptionSafety = async (params: { patientId: string | null; medicationIds: string[]; excludePrescriptionId?: string | string[] }): Promise<SafetyReport> => {
   // Les doublons sont conservés : un même médicament deux fois dans l'ordonnance est une alerte.
   const requestedIds = params.medicationIds;
   const uniqueIds = [...new Set(requestedIds)];

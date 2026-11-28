@@ -47,5 +47,5 @@ export const anonymizedUserValues = (userId: string, now: Date) => ({
 });
 
 /** Ordonnances encore en cours : elles sont arrêtées, ce qui annule les prises à venir et coupe les rappels. */
-export const STOPPABLE_PRESCRIPTION_STATUSES = ["ACTIVE", "PAUSED"] as const;
+export const STOPPABLE_PRESCRIPTION_STATUSES = ["DRAFT", "ACTIVE", "PAUSED"] as const;
 export const STOP_REASON = "Compte patient supprimé.";

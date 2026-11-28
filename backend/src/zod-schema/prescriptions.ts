@@ -38,6 +38,8 @@ export const prescriptionBodySchema = z.object({
   instructions: z.string().trim().max(2000).optional(),
   items: z.array(prescriptionItemSchema).min(1, "L'ordonnance doit contenir au moins un médicament.").max(20),
   safetyOverride: safetyOverrideSchema.optional(),
+  /** Création en brouillon (P2.8) : aucune prise, invisible du patient, validation ultérieure. Ignoré en modification. */
+  asDraft: z.boolean().optional(),
   /** Ligne thérapeutique ARV (1, 2 ou 3) : obligatoire si l'ordonnance contient un ARV. */
   treatmentLine: z.number().int().min(1).max(3).nullable().optional(),
   /** Cause du passage à une autre ligne que celle en vigueur. */
@@ -59,7 +61,17 @@ export const safetyCheckSchema = z.object({
 
 export const patientPrescriptionParams = z.object({ patientId: z.string().trim().min(1) }).strict();
 export const prescriptionParams = z.object({ patientId: z.string().trim().min(1), prescriptionId: z.string().trim().min(1) }).strict();
-export const doctorPrescriptionsQuery = z.object({ status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED", "ALL"]).default("ALL") }).strict();
+export const doctorPrescriptionsQuery = z.object({ status: z.enum(["DRAFT", "ACTIVE", "PAUSED", "COMPLETED", "CANCELLED", "ALL"]).default("ALL") }).strict();
+
+/** Validation d'un brouillon : justification des alertes et cause d'un changement de ligne ARV, comme à la création. */
+export const validatePrescriptionSchema = z.object({
+  safetyOverride: safetyOverrideSchema.optional(),
+  lineChange: z.object({
+    reason: z.enum(["TREATMENT_FAILURE", "ADVERSE_EFFECTS", "INTERACTIONS", "STOCK_OUT", "SIMPLIFICATION", "OTHER"]),
+    note: z.string().trim().max(1000).optional(),
+  }).strict().optional(),
+}).strict();
+export type ValidatePrescriptionInput = z.infer<typeof validatePrescriptionSchema>;
 
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type PrescriptionItemInput = z.infer<typeof prescriptionItemSchema>;
