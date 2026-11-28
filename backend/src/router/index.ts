@@ -3,6 +3,15 @@ import etablissementRouter from "./etablissements.js";
 import patientRouter from "./patients.js";
 import hospitalAdminRouter from "./hospital-admins.js";
 import doctorRouter from "./doctors.js";
+import medicationRouter from "./medications.js";
+import medicalRecordRouter from "./medical-records.js";
+import internRouter from "./interns.js";
+import prescriptionRouter from "./prescriptions.js";
+import doseRouter from "./doses.js";
+import monitoringRouter from "./monitoring.js";
+import privacyRouter from "./privacy.js";
+import otherIntakeRouter from "./other-intakes.js";
+import statisticsRouter from "./statistics.js";
 
 const router = Router();
 
@@ -28,8 +37,17 @@ router.use(etablissementRouter);
  *                   type: string
  *                   example: "Bonjour"
  */
+router.use(privacyRouter);
 router.use(patientRouter);
 router.use(hospitalAdminRouter);
 router.use(doctorRouter);
+router.use(medicationRouter);
+router.use(medicalRecordRouter);
+router.use(internRouter);
+router.use(prescriptionRouter);
+router.use(doseRouter);
+router.use(monitoringRouter);
+router.use(otherIntakeRouter);
+router.use(statisticsRouter);
 
 export default router;

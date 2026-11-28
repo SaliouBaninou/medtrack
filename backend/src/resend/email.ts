@@ -76,3 +76,33 @@ export async function sendPasswordResetEmail({
     expiry: "Ce lien est temporaire et ne peut être utilisé qu’une seule fois.",
   });
 }
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/**
+ * Invitation d'un professionnel dont le compte a été créé par l'administrateur, sans mot de passe.
+ * Le lien mène à « Mot de passe oublié » : le destinataire y reçoit un code et choisit son mot de passe, ce qui active le compte.
+ */
+export async function sendAccountInvitationEmail({
+  to,
+  name,
+  roleLabel,
+  etablissementName,
+}: {
+  to: string;
+  name: string;
+  roleLabel: string;
+  etablissementName: string;
+}) {
+  const frontendUrl = (process.env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/$/, "");
+  await sendMedTrackEmail({
+    to,
+    subject: `Votre compte ${roleLabel} MedTrack est prêt`,
+    heading: `Bienvenue ${escapeHtml(name)}`,
+    intro: `L’établissement ${escapeHtml(etablissementName)} vous a créé un compte ${escapeHtml(roleLabel)} sur MedTrack. Pour l’activer, choisissez votre mot de passe : ouvrez le lien ci-dessous, un code de vérification vous sera envoyé à cette adresse.`,
+    actionLabel: "Activer mon compte",
+    actionUrl: `${frontendUrl}/auth/mot-de-passe-oublie?email=${encodeURIComponent(to)}`,
+    expiry: "Ce lien reste valable tant que votre compte n’est pas activé. Le code reçu ensuite expire au bout de 10 minutes ; vous pouvez en redemander un.",
+  });
+}

@@ -1,10 +1,13 @@
 import type { Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
-import { and, count, eq, ilike, isNull, or } from "drizzle-orm";
+import { and, count, eq, gt, ilike, inArray, isNull, or } from "drizzle-orm";
+import { createHash, randomBytes } from "node:crypto";
 import { db } from "../db/index.js";
-import { doctor, hospitalAdmin, patient, user } from "../db/schema.js";
+import { doctor, hospitalAdmin, intern, patient, patientAssignment, patientInvitation, user } from "../db/schema.js";
 import { auth } from "../lib/auth.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
+import { CONSENT_VERSION, consentState } from "../services/consent.rules.js";
+import { applyConsentChoice, loadConsentRows } from "./privacy-controller.js";
 import type {
   CreatePatientInput,
   PatientFilterInput,
@@ -15,7 +18,12 @@ import type {
 type PatientLocals = Partial<AuthenticatedLocals> & {
   validatedQuery?: PatientFilterInput | { search: string };
 };
-type PatientScope = { kind: "all" } | { kind: "hospital"; etablissementId: string } | { kind: "none" };
+type PatientScope = { kind: "all" } | { kind: "hospital"; etablissementId: string } | { kind: "doctor"; etablissementId: string; doctorId: string } | { kind: "intern"; etablissementId: string; internId: string } | { kind: "none" };
+
+const isForeignKeyViolation = (error: unknown): boolean => {
+  const candidate = error as { code?: unknown; cause?: unknown } | null;
+  return candidate?.code === "23503" || (candidate?.cause ? isForeignKeyViolation(candidate.cause) : false);
+};
 
 const rolesFor = (role: string | null | undefined) => String(role ?? "patient").split(",").map((value) => value.trim());
 
@@ -28,26 +36,138 @@ const getPatientScope = async (role: string | null | undefined, userId: string):
     return profile ? { kind: "hospital", etablissementId: profile.etablissementId } : { kind: "none" };
   }
   if (roles.includes("medecin")) {
-    const [profile] = await db.select({ etablissementId: doctor.etablissementId })
+    const [profile] = await db.select({ etablissementId: doctor.etablissementId, doctorId: doctor.id })
       .from(doctor).where(eq(doctor.userId, userId)).limit(1);
-    return profile ? { kind: "hospital", etablissementId: profile.etablissementId } : { kind: "none" };
+    return profile ? { kind: "doctor", etablissementId: profile.etablissementId, doctorId: profile.doctorId } : { kind: "none" };
+  }
+  if (roles.includes("stagiaire")) {
+    const [profile] = await db.select({ etablissementId: intern.etablissementId, internId: intern.id })
+      .from(intern).where(and(eq(intern.userId, userId), eq(intern.status, "active"))).limit(1);
+    return profile ? { kind: "intern", etablissementId: profile.etablissementId, internId: profile.internId } : { kind: "none" };
   }
   return { kind: "none" };
 };
 
-const hasPatientScope = (scope: PatientScope, etablissementId: string | null) =>
-  scope.kind === "all" || (scope.kind === "hospital" && scope.etablissementId === etablissementId);
+const hasPatientScope = (scope: PatientScope, etablissementId: string | null, doctorId: string | null) =>
+  scope.kind === "all" || (scope.kind === "hospital" && scope.etablissementId === etablissementId) || (scope.kind === "doctor" && scope.doctorId === doctorId);
 
 export const createPatient = async (
   req: Request<{}, {}, CreatePatientInput>,
   res: Response<unknown, Partial<AuthenticatedLocals>>,
 ) => {
   try {
-    const [created] = await db.insert(patient).values({ ...req.body, userId: res.locals.user!.id }).returning();
-    return res.status(201).json({ success: true, message: "Profil patient créé avec succès", patient: created });
+    const { invitationCode, consents, ...profile } = req.body;
+    const userId = res.locals.user!.id;
+    // Un compte n'a qu'un profil patient : un second envoi (double appui, écran affiché à tort) ne doit ni échouer en 500 ni consommer de code.
+    const existing = await db.query.patient.findFirst({ where: { userId } });
+    if (existing) return res.status(409).json({ success: false, code: "PATIENT_PROFILE_EXISTS", message: "Votre profil patient est déjà créé.", patient: existing });
+    let invitation: typeof patientInvitation.$inferSelect | undefined;
+    let claimedNow = false;
+    if (invitationCode) {
+      const codeHash = createHash("sha256").update(invitationCode.toUpperCase()).digest("hex");
+      const [claimed] = await db.update(patientInvitation)
+        .set({ usedAt: new Date(), acceptedByUserId: res.locals.user!.id })
+        .where(and(eq(patientInvitation.codeHash, codeHash), isNull(patientInvitation.usedAt), gt(patientInvitation.expiresAt, new Date())))
+        .returning();
+      invitation = claimed;
+      claimedNow = Boolean(claimed);
+      if (!invitation) {
+        return res.status(400).json({ success: false, message: "Code d’association invalide ou expiré." });
+      }
+    }
+    if (!invitation) invitation = await db.query.patientInvitation.findFirst({ where: { acceptedByUserId: res.locals.user!.id } });
+    // Si le profil n'est pas créé, le code d'invitation consommé par cette requête est rendu au patient.
+    const releaseInvitation = async () => {
+      if (!claimedNow || !invitation) return;
+      await db.update(patientInvitation).set({ usedAt: null, acceptedByUserId: null })
+        .where(and(eq(patientInvitation.id, invitation.id), eq(patientInvitation.acceptedByUserId, userId)));
+    };
+    let created: typeof patient.$inferSelect | undefined;
+    try {
+      [created] = await db.insert(patient).values({
+        ...profile, userId,
+        ...(invitation ? { etablissementId: invitation.etablissementId, doctorId: invitation.doctorId } : {}),
+      }).onConflictDoNothing({ target: patient.userId }).returning();
+    } catch (error) {
+      await releaseInvitation().catch(() => undefined);
+      throw error;
+    }
+    if (!created) {
+      // Profil créé entre-temps par un autre envoi.
+      await releaseInvitation();
+      const current = await db.query.patient.findFirst({ where: { userId } });
+      return res.status(409).json({ success: false, code: "PATIENT_PROFILE_EXISTS", message: "Votre profil patient est déjà créé.", patient: current });
+    }
+    // Le profil existe : un accord non enregistré (texte changé entre-temps) sera redemandé par l'application.
+    if (consents) {
+      await applyConsentChoice(created, res.locals.user!, consents).catch((error) => console.error("Consentement initial non enregistré :", error));
+    }
+    const consentStatus = consentState(await loadConsentRows(created.id));
+    return res.status(201).json({ success: true, message: "Profil patient créé avec succès", patient: created, consents: consentStatus, consentRequired: consentStatus.careRequired });
   } catch (error) {
     console.error("Erreur création patient :", error);
     return res.status(500).json({ success: false, message: "Une erreur est survenue lors de la création du profil patient." });
+  }
+};
+
+export const createPatientInvitation = async (
+  _req: Request,
+  res: Response<unknown, Partial<AuthenticatedLocals>>,
+) => {
+  try {
+    const [profile] = await db.select({ id: doctor.id, etablissementId: doctor.etablissementId })
+      .from(doctor).where(and(eq(doctor.userId, res.locals.user!.id), eq(doctor.status, "active"))).limit(1);
+    if (!profile) return res.status(403).json({ success: false, message: "Un profil médecin actif est requis." });
+    const code = randomBytes(6).toString("hex").toUpperCase();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await db.insert(patientInvitation).values({
+      codeHash: createHash("sha256").update(code).digest("hex"), doctorId: profile.id,
+      etablissementId: profile.etablissementId, expiresAt,
+    });
+    return res.status(201).json({ success: true, code, expiresAt, message: "Code valable 7 jours et utilisable une seule fois." });
+  } catch (error) {
+    console.error("Erreur création code patient :", error);
+    return res.status(500).json({ success: false, message: "Impossible de créer le code d’association." });
+  }
+};
+
+export const acceptPatientInvitation = async (
+  req: Request<{}, {}, { code: string }>,
+  res: Response<unknown, Partial<AuthenticatedLocals>>,
+) => {
+  try {
+    const userId = res.locals.user!.id;
+    const codeHash = createHash("sha256").update(req.body.code.toUpperCase()).digest("hex");
+    const patientProfile = await db.query.patient.findFirst({ where: { userId } });
+    if (!patientProfile) {
+      return res.status(404).json({ success: false, message: "Complétez d’abord votre profil patient avant de saisir le code du médecin." });
+    }
+
+    let invitation = await db.query.patientInvitation.findFirst({
+      where: { codeHash, acceptedByUserId: userId },
+    });
+    if (!invitation) {
+      const [claimed] = await db.update(patientInvitation)
+        .set({ usedAt: new Date(), acceptedByUserId: userId })
+        .where(and(eq(patientInvitation.codeHash, codeHash), isNull(patientInvitation.usedAt), gt(patientInvitation.expiresAt, new Date())))
+        .returning();
+      invitation = claimed;
+    }
+    if (!invitation) {
+      return res.status(400).json({ success: false, message: "Code invalide, expiré ou déjà utilisé." });
+    }
+
+    const [updatedPatient] = await db.update(patient)
+      .set({ doctorId: invitation.doctorId, etablissementId: invitation.etablissementId, updated_at: new Date() })
+      .where(eq(patient.userId, userId))
+      .returning({ id: patient.id });
+    if (!updatedPatient) {
+      return res.status(404).json({ success: false, message: "Profil patient introuvable. Actualisez et réessayez." });
+    }
+    return res.status(200).json({ success: true, message: "Compte associé au médecin et à son hôpital." });
+  } catch (error) {
+    console.error("Erreur validation code patient :", error);
+    return res.status(500).json({ success: false, message: "Impossible de valider le code d’association." });
   }
 };
 
@@ -57,8 +177,9 @@ export const getMyPatient = async (
 ) => {
   try {
     const data = await db.query.patient.findFirst({ where: { userId: res.locals.user!.id } });
-    if (!data) return res.status(404).json({ success: false, message: "Aucun profil patient n'est associé à ce compte." });
-    return res.status(200).json({ success: true, patient: data });
+    if (!data) return res.status(404).json({ success: false, code: "PATIENT_PROFILE_MISSING", message: "Aucun profil patient n'est associé à ce compte." });
+    const consents = consentState(await loadConsentRows(data.id));
+    return res.status(200).json({ success: true, patient: data, consents, consentRequired: consents.careRequired, consentVersion: CONSENT_VERSION });
   } catch (error) {
     console.error("Erreur récupération du profil patient :", error);
     return res.status(500).json({ success: false, message: "Une erreur est survenue lors de la récupération du profil patient." });
@@ -79,8 +200,17 @@ export const getPatients = async (
           ilike(patient.phone, `%${search}%`), ilike(patient.residence, `%${search}%`),
         )
       : undefined;
-    const hospitalFilter = scope.kind === "hospital" ? eq(patient.etablissementId, scope.etablissementId) : undefined;
-    const filters = and(hospitalFilter, searchFilter);
+    // Stagiaire : uniquement les patients affectés en cours, par le médecin qui les suit encore (même règle que patient-access).
+    const internFilter = scope.kind === "intern"
+      ? and(eq(patient.etablissementId, scope.etablissementId), inArray(patient.id, db.select({ id: patientAssignment.patientId }).from(patientAssignment).where(and(
+          eq(patientAssignment.internId, scope.internId),
+          eq(patientAssignment.etablissementId, scope.etablissementId),
+          isNull(patientAssignment.endedAt),
+          eq(patientAssignment.assignedByDoctorId, patient.doctorId),
+        ))))
+      : undefined;
+    const scopeFilter = scope.kind === "hospital" ? eq(patient.etablissementId, scope.etablissementId) : scope.kind === "doctor" ? eq(patient.doctorId, scope.doctorId) : internFilter;
+    const filters = and(scopeFilter, searchFilter);
     const [total] = await db.select({ total: count() })
       .from(patient).innerJoin(user, eq(patient.userId, user.id)).where(filters);
     const rows = await db.select({
@@ -154,10 +284,10 @@ export const assignPatientToHospital = async (
 
 const findPatient = (id: string) => db.query.patient.findFirst({ where: { id } });
 
-const canManagePatient = async (role: string | null | undefined, requesterId: string, patientData: { userId: string; etablissementId: string | null }) => {
+const canManagePatient = async (role: string | null | undefined, requesterId: string, patientData: { userId: string; etablissementId: string | null; doctorId: string | null }) => {
   if (requesterId === patientData.userId) return true;
   const scope = await getPatientScope(role, requesterId);
-  return scope.kind !== "none" && hasPatientScope(scope, patientData.etablissementId);
+  return scope.kind === "all" || (scope.kind === "doctor" && hasPatientScope(scope, patientData.etablissementId, patientData.doctorId));
 };
 
 export const getPatient = async (
@@ -245,7 +375,14 @@ export const deletePatient = async (
     if (!(await canManagePatient(res.locals.user?.role, res.locals.user!.id, existing))) {
       return res.status(403).json({ success: false, message: "Ce patient n'est pas associé à votre établissement." });
     }
-    const [deleted] = await db.delete(patient).where(eq(patient.id, req.params.id)).returning({ id: patient.id });
+    let deleted: { id: string } | undefined;
+    try {
+      [deleted] = await db.delete(patient).where(eq(patient.id, req.params.id)).returning({ id: patient.id });
+    } catch (error) {
+      // Les données de santé et leur historique (prises, ordonnances, journal d'audit, consentements) ne sont jamais supprimés physiquement.
+      if (isForeignKeyViolation(error)) return res.status(409).json({ success: false, code: "PATIENT_HAS_HISTORY", message: "Ce patient a un historique médical : son profil ne peut pas être supprimé." });
+      throw error;
+    }
     if (!deleted) return res.status(404).json({ success: false, message: "Le patient n'existe plus." });
     return res.status(200).json({ success: true, message: "Profil patient supprimé. Le compte utilisateur est conservé." });
   } catch (error) {

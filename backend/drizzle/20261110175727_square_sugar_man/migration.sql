@@ -1,0 +1,2 @@
+DROP INDEX "drug_interaction_pair_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "drug_interaction_pair_unique" ON "drug_interaction" (LEAST("ingredient_a_id", "ingredient_b_id"),GREATEST("ingredient_a_id", "ingredient_b_id"));

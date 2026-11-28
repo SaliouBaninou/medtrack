@@ -6,7 +6,7 @@ import {
   patientFilterSchema,
   patientIdSchema,
   updatePatientSchema,
-  unassignedPatientSearchSchema,
+  acceptPatientInvitationSchema,
 } from "../zod-schema/patients.js";
 import {
   createPatient,
@@ -15,10 +15,10 @@ import {
   getPatient,
   getPatients,
   updatePatient,
-  getUnassignedPatients,
-  assignPatientToHospital,
   banPatient,
   unbanPatient,
+  createPatientInvitation,
+  acceptPatientInvitation,
 } from "../controllers/patient-controller.js";
 
 const router = Router();
@@ -79,6 +79,9 @@ const router = Router();
  */
 router.post("/patients", requireAuthentication, requireRole("patient"), validate({ body: createPatientSchema }), createPatient);
 
+router.post("/patients/invitations", requireAuthentication, requireRole("medecin"), createPatientInvitation);
+router.post("/patients/invitations/accept", requireAuthentication, requireRole("patient"), validate({ body: acceptPatientInvitationSchema }), acceptPatientInvitation);
+
 /**
  * @openapi
  * /api/patients/me:
@@ -122,7 +125,6 @@ router.post("/patients", requireAuthentication, requireRole("patient"), validate
  */
 router.get("/patients/me", requireAuthentication, requireRole("patient"), getMyPatient);
 
-router.get("/patients/unassigned", requireAuthentication, requireRole("admin"), validate({ query: unassignedPatientSearchSchema }), getUnassignedPatients);
 
 /**
  * @openapi
@@ -179,7 +181,7 @@ router.get("/patients/unassigned", requireAuthentication, requireRole("admin"), 
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.get("/patients", requireAuthentication, requireRole("admin", "medecin"), validate({ query: patientFilterSchema }), getPatients);
+router.get("/patients", requireAuthentication, requireRole("admin", "medecin", "stagiaire"), validate({ query: patientFilterSchema }), getPatients);
 
 /**
  * @openapi
@@ -341,11 +343,10 @@ router.get("/patients", requireAuthentication, requireRole("admin", "medecin"), 
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.post("/patients/:id/assign", requireAuthentication, requireRole("admin"), validate({ params: patientIdSchema }), assignPatientToHospital);
-router.post("/patients/:id/ban", requireAuthentication, requireRole("admin"), validate({ params: patientIdSchema }), banPatient);
-router.post("/patients/:id/unban", requireAuthentication, requireRole("admin"), validate({ params: patientIdSchema }), unbanPatient);
+router.post("/patients/:id/ban", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema }), banPatient);
+router.post("/patients/:id/unban", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema }), unbanPatient);
 router.get("/patients/:id", requireAuthentication, requireRole("patient", "admin", "medecin"), validate({ params: patientIdSchema }), getPatient);
-router.put("/patients/:id", requireAuthentication, requireRole("patient", "admin"), validate({ params: patientIdSchema, body: updatePatientSchema }), updatePatient);
-router.delete("/patients/:id", requireAuthentication, requireRole("admin"), validate({ params: patientIdSchema }), deletePatient);
+router.put("/patients/:id", requireAuthentication, requireRole("patient", "medecin"), validate({ params: patientIdSchema, body: updatePatientSchema }), updatePatient);
+router.delete("/patients/:id", requireAuthentication, requireRole("medecin"), validate({ params: patientIdSchema }), deletePatient);
 
 export default router;

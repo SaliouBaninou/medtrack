@@ -8,8 +8,13 @@ import { auth } from "./lib/auth.js";
 import routes from "./router/index.js";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./config/swagger.js";
+import { startDoseScheduler } from "./jobs/dose-scheduler.js";
+import { requestContextMiddleware } from "./lib/request-context.js";
+import { auditMutations } from "./services/audit.js";
 
 const app = express();
+// Derrière ngrok ou un proxy local, l'IP du client (journal d'audit) est celle transmise par X-Forwarded-For.
+app.set("trust proxy", "loopback");
 const port = process.env.PORT || 3001;
 
 app.use(
@@ -52,83 +57,7 @@ app.all("/api/auth/admin/unban-user", requireAuthentication, (req, res, next) =>
 }, toNodeHandler(auth));
 app.all("/api/auth/*splat", toNodeHandler(auth));
 app.use(express.json());
-app.use("/api", routes);
-
-/**
- * @openapi
- * /fake-user:
- *   get:
- *     summary: Créer un compte fictif de test
- *     description: Endpoint de développement pour provisionner rapidement l'utilisateur de test `john.doe@example.com` avec le mot de passe `password1234`.
- *     tags:
- *       - Développement
- *     responses:
- *       201:
- *         description: Compte créé avec succès
- *       500:
- *         description: Erreur de création ou utilisateur existant
- */
-app.get("/fake-user", async (req, res) => {
-  try {
-    const data = await auth.api.signUpEmail({
-      body: {
-        name: "John Doe",
-        email: "john.doe@example.com",
-        password: "password1234",
-        image: "https://example.com/image.png",
-        callbackURL: "https://example.com/callback",
-      },
-    });
-    return res.status(201).json(data);
-  } catch (err) {
-    const error = err as Error;
-    res.status(500).json({ message: error.message });
-  }
-});
-
-/**
- * @openapi
- * /fake-login:
- *   get:
- *     summary: Connexion rapide avec le compte fictif
- *     description: Endpoint de développement pour obtenir une session active avec `john.doe@example.com`.
- *     tags:
- *       - Développement
- *     responses:
- *       200:
- *         description: Connexion réussie et session renvoyée
- *       500:
- *         description: Erreur de connexion
- */
-app.get("/fake-login", async (req, res) => {
-  try {
-    const headers = new Headers();
-
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (value !== undefined) {
-        headers.set(key, Array.isArray(value) ? value.join(", ") : value);
-      }
-    }
-
-    const data = await auth.api.signInEmail({
-      body: {
-        email: "john.doe@example.com",
-        password: "password1234",
-        rememberMe: true,
-        callbackURL: "https://example.com/callback",
-      },
-      headers,
-    });
-
-    res.json(data);
-  } catch (err) {
-    const error = err as Error;
-
-    res.status(500).json({
-      message: error.message,
-    });
-  }
-});
+app.use("/api", requestContextMiddleware, auditMutations, routes);
 
 /**
  * @openapi
@@ -166,4 +95,5 @@ app.get("/api/me", requireAuthentication, (req, res) => {
 app.listen(port, () => {
   console.log(`Server: http://localhost:${port}`);
   console.log(`Swagger: http://localhost:${port}/api-docs`);
+  startDoseScheduler();
 });

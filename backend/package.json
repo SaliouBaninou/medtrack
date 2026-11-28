@@ -4,7 +4,9 @@
   "description": "",
   "main": "./src/server.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "doses:sync": "tsx ./scripts/sync-doses.ts",
+    "seed:medication-demo": "tsx ./scripts/seed-medication-demo.ts",
     "dev": "nodemon --exec tsx ./src/server.ts",
     "start": "node ./dist/server.ts"
   },
@@ -24,8 +26,9 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@better-auth/expo": "^1.7.14",
     "@neondatabase/serverless": "^1.1.0",
-    "better-auth": "^1.7.6",
+    "better-auth": "^1.7.14",
     "cors": "^2.8.6",
     "dotenv": "^18.0.4",
     "drizzle-orm": "^1.0.0-rc.4",

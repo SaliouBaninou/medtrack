@@ -77,6 +77,9 @@ export const createPatientSchema = z.object({
   situation: situationSchema,
   profession: professionSchema,
   gender: genderSchema,
+  invitationCode: z.string().trim().min(8).max(32).optional(),
+  // Consentement (F39) donné à l'inscription : le suivi médical est obligatoire, les études facultatives.
+  consents: z.object({ version: z.string().trim().min(1).max(20), care: z.literal(true), research: z.boolean() }).strict().optional(),
 });
 
 // ===============================
@@ -84,6 +87,7 @@ export const createPatientSchema = z.object({
 // ===============================
 
 export const updatePatientSchema = createPatientSchema
+  .omit({ consents: true })
   .partial()
   .refine((data) => Object.keys(data).length > 0, {
     message:
@@ -111,6 +115,8 @@ export const patientFilterSchema = z.object({
 export const unassignedPatientSearchSchema = z.object({
   search: z.string().trim().min(3).max(255),
 }).strict();
+
+export const acceptPatientInvitationSchema = z.object({ code: z.string().trim().min(8).max(32) }).strict();
 
 // ===============================
 // TYPES TYPESCRIPT

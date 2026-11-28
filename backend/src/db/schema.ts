@@ -1,192 +1,114 @@
 import {
-  pgTable,
-  text,
-  timestamp,
-  boolean,
-  index,
-  varchar,
-  date,
+  pgTable, text, timestamp, boolean, index, varchar, date, uniqueIndex, integer, jsonb, pgEnum, check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { timestamps } from "./columns.helpers.js";
 import { randomUUID } from "node:crypto";
 
 export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  role: text("role"),
-  emailVerified: boolean("email_verified").default(false).notNull(),
-  image: text("image"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at")
-    .defaultNow()
-    .$onUpdate(() => /* @__PURE__ */ new Date())
-    .notNull(),
-  banned: boolean("banned").default(false),
-  banReason: text("ban_reason"),
-  banExpires: timestamp("ban_expires"),
+  id: text("id").primaryKey(), name: text("name").notNull(), email: text("email").notNull().unique(), role: text("role"),
+  emailVerified: boolean("email_verified").default(false).notNull(), image: text("image"), createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(), banned: boolean("banned").default(false), banReason: text("ban_reason"), banExpires: timestamp("ban_expires"),
 });
+export const session = pgTable("session", { id: text("id").primaryKey(), expiresAt: timestamp("expires_at").notNull(), token: text("token").notNull().unique(), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").$onUpdate(() => new Date()).notNull(), ipAddress: text("ip_address"), userAgent: text("user_agent"), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), impersonatedBy: text("impersonated_by") }, (t) => [index("session_userId_idx").on(t.userId)]);
+export const account = pgTable("account", { id: text("id").primaryKey(), accountId: text("account_id").notNull(), providerId: text("provider_id").notNull(), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), accessToken: text("access_token"), refreshToken: text("refresh_token"), idToken: text("id_token"), accessTokenExpiresAt: timestamp("access_token_expires_at"), refreshTokenExpiresAt: timestamp("refresh_token_expires_at"), scope: text("scope"), password: text("password"), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").$onUpdate(() => new Date()).notNull() }, (t) => [index("account_userId_idx").on(t.userId)]);
+export const verification = pgTable("verification", { id: text("id").primaryKey(), identifier: text("identifier").notNull(), value: text("value").notNull(), expiresAt: timestamp("expires_at").notNull(), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull() }, (t) => [index("verification_identifier_idx").on(t.identifier)]);
+/** Provinces du Gabon : rattachent un établissement à une région pour les statistiques (F27). */
+export const GABON_PROVINCES = ["ESTUAIRE", "HAUT_OGOOUE", "MOYEN_OGOOUE", "NGOUNIE", "NYANGA", "OGOOUE_IVINDO", "OGOOUE_LOLO", "OGOOUE_MARITIME", "WOLEU_NTEM"] as const;
+export const province = pgEnum("province", GABON_PROVINCES);
+export const etablissement = pgTable("etablissement", { province: province("province"), city: varchar("city", { length: 100 }), id: text("id").primaryKey().$defaultFn(() => randomUUID()), name: varchar("name", { length: 255 }).notNull().unique(), email: varchar("email", { length: 255 }).notNull(), phone: varchar("phone", { length: 20 }).notNull(), address: varchar("address", { length: 255 }).notNull(), logo: text("logo").$default(() => "https://via.placeholder.com/150"), userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }), ...timestamps });
+export const hospitalAdmin = pgTable("hospital_admin", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), userId: text("user_id").notNull().unique().references(() => user.id, { onDelete: "cascade" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "cascade" }), profession: varchar("profession", { length: 50 }).notNull(), telephone: varchar("telephone", { length: 15 }).notNull(), previousRole: text("previous_role").notNull().default("patient"), ...timestamps }, (t) => [index("hospital_admin_etablissementId_idx").on(t.etablissementId)]);
+export const doctor = pgTable("doctor", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), userId: text("user_id").notNull().unique().references(() => user.id, { onDelete: "cascade" }), specialty: varchar("specialty", { length: 100 }).notNull(), department: varchar("department", { length: 100 }).notNull(), professionalId: varchar("professional_id", { length: 100 }).unique(), phone: varchar("phone", { length: 20 }), status: varchar("status", { length: 20 }).notNull().default("active"), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "cascade" }), previousRole: text("previous_role").notNull().default("patient"), ...timestamps }, (t) => [index("doctor_etablissementId_idx").on(t.etablissementId)]);
+export const patient = pgTable("patient", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), userId: text("user_id").notNull().unique().references(() => user.id, { onDelete: "cascade" }), dateOfBirth: date("date_of_birth", { mode: "string" }).notNull(), placeOfBirth: varchar("place_of_birth", { length: 255 }).notNull(), residence: varchar("residence", { length: 255 }).notNull(), phone: varchar("phone", { length: 20 }).notNull(), situation: varchar("situation", { length: 20 }).notNull(), profession: varchar("profession", { length: 100 }).notNull(), gender: varchar("gender", { length: 20 }).notNull(), timeZone: varchar("time_zone", { length: 64 }).notNull().default("Africa/Dakar"), etablissementId: text("etablissement_id").references(() => etablissement.id, { onDelete: "set null" }), doctorId: text("doctor_id").references(() => doctor.id, { onDelete: "set null" }), anonymizedAt: timestamp("anonymized_at", { withTimezone: true }), ...timestamps }, (t) => [index("patient_userId_idx").on(t.userId), index("patient_etablissementId_idx").on(t.etablissementId), index("patient_doctorId_idx").on(t.doctorId)]);
+export const intern = pgTable("intern", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), userId: text("user_id").notNull().unique().references(() => user.id, { onDelete: "cascade" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "cascade" }), trainingLevel: varchar("training_level", { length: 100 }).notNull(), department: varchar("department", { length: 100 }).notNull(), phone: varchar("phone", { length: 20 }), status: varchar("status", { length: 20 }).notNull().default("active"), previousRole: text("previous_role").notNull().default("patient"), ...timestamps }, (t) => [index("intern_etablissementId_idx").on(t.etablissementId)]);
+// Affectation d'un patient à un stagiaire par le médecin qui le suit. Une affectation terminée (endedAt) est conservée pour l'historique.
+export const patientAssignment = pgTable("patient_assignment", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "cascade" }), internId: text("intern_id").notNull().references(() => intern.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), assignedByDoctorId: text("assigned_by_doctor_id").notNull().references(() => doctor.id, { onDelete: "restrict" }), startedAt: timestamp("started_at").defaultNow().notNull(), endedAt: timestamp("ended_at"), endedByUserId: text("ended_by_user_id").references(() => user.id, { onDelete: "set null" }) }, (t) => [index("patient_assignment_patient_idx").on(t.patientId), index("patient_assignment_intern_idx").on(t.internId), uniqueIndex("patient_assignment_active_unique").on(t.patientId, t.internId).where(sql`${t.endedAt} IS NULL`)]);
+export const patientInvitation = pgTable("patient_invitation", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), codeHash: text("code_hash").notNull().unique(), doctorId: text("doctor_id").notNull().references(() => doctor.id, { onDelete: "cascade" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "cascade" }), acceptedByUserId: text("accepted_by_user_id").references(() => user.id, { onDelete: "cascade" }), expiresAt: timestamp("expires_at").notNull(), usedAt: timestamp("used_at"), ...timestamps }, (t) => [index("patient_invitation_doctorId_idx").on(t.doctorId)]);
 
-export const session = pgTable(
-  "session",
-  {
-    id: text("id").primaryKey(),
-    expiresAt: timestamp("expires_at").notNull(),
-    token: text("token").notNull().unique(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .$onUpdate(() => /* @__PURE__ */ new Date())
-      .notNull(),
-    ipAddress: text("ip_address"),
-    userAgent: text("user_agent"),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    impersonatedBy: text("impersonated_by"),
-  },
-  (table) => [index("session_userId_idx").on(table.userId)],
-);
+// Nature d'une substance : médicament, ou ce que le patient peut prendre en plus (plante, complément, alcool, aliment) et qui peut interagir avec ses traitements.
+export const substanceKind = pgEnum("substance_kind", ["DRUG", "PLANT", "SUPPLEMENT", "ALCOHOL", "FOOD"]);
+export const activeIngredient = pgTable("active_ingredient", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), normalizedName: varchar("normalized_name", { length: 255 }).notNull().unique(), kind: substanceKind("kind").notNull().default("DRUG"), synonyms: text("synonyms").array().notNull().default([]), externalId: text("external_id"), description: text("description"), status: varchar("status", { length: 20 }).notNull().default("ACTIVE"), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").defaultNow().notNull() }, (t) => [index("active_ingredient_name_idx").on(t.normalizedName)]);
+// Classe thérapeutique. `code` identifie les classes de référence (ARV, antituberculeux…) utilisées par les règles (lignes ARV, interactions) ; null pour une classe libre.
+export const therapeuticClass = pgTable("therapeutic_class", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), code: varchar("code", { length: 30 }).unique(), name: varchar("name", { length: 255 }).notNull().unique(), description: text("description"), createdAt: timestamp("created_at").defaultNow().notNull() });
+export const medication = pgTable("medication", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), brandName: varchar("brand_name", { length: 255 }).notNull(), inn: varchar("inn", { length: 255 }), externalCode: varchar("external_code", { length: 150 }), manufacturer: varchar("manufacturer", { length: 255 }), country: varchar("country", { length: 100 }), status: varchar("status", { length: 20 }).notNull().default("ACTIVE"), dosage: varchar("dosage", { length: 255 }), form: varchar("form", { length: 100 }), route: varchar("route", { length: 100 }), concentration: varchar("concentration", { length: 100 }), packaging: text("packaging"), excipients: text("excipients"), indications: text("indications"), information: text("information"), archivedAt: timestamp("archived_at"), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").defaultNow().notNull() }, (t) => [index("medication_brand_name_idx").on(t.brandName), index("medication_inn_idx").on(t.inn), index("medication_status_idx").on(t.status)]);
+export const medicationIngredient = pgTable("medication_ingredient", { medicationId: text("medication_id").notNull().references(() => medication.id, { onDelete: "cascade" }), ingredientId: text("ingredient_id").notNull().references(() => activeIngredient.id, { onDelete: "restrict" }), quantity: varchar("quantity", { length: 100 }), unit: varchar("unit", { length: 50 }) }, (t) => [uniqueIndex("medication_ingredient_pk").on(t.medicationId, t.ingredientId), index("medication_ingredient_ingredient_idx").on(t.ingredientId)]);
+export const medicationClass = pgTable("medication_class", { medicationId: text("medication_id").notNull().references(() => medication.id, { onDelete: "cascade" }), classId: text("class_id").notNull().references(() => therapeuticClass.id, { onDelete: "restrict" }) }, (t) => [uniqueIndex("medication_class_pk").on(t.medicationId, t.classId)]);
+export const drugInformationSource = pgTable("drug_information_source", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), name: varchar("name", { length: 255 }).notNull(), publisher: varchar("publisher", { length: 255 }), documentType: varchar("document_type", { length: 100 }), reference: text("reference"), externalId: text("external_id"), publishedAt: date("published_at", { mode: "string" }), accessedAt: timestamp("accessed_at"), updatedAt: timestamp("updated_at"), version: varchar("version", { length: 100 }), license: text("license"), status: varchar("status", { length: 30 }).notNull().default("PENDING_REVIEW"), createdAt: timestamp("created_at").defaultNow().notNull() });
+export const drugInteraction = pgTable("drug_interaction", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), ingredientAId: text("ingredient_a_id").notNull().references(() => activeIngredient.id, { onDelete: "restrict" }), ingredientBId: text("ingredient_b_id").notNull().references(() => activeIngredient.id, { onDelete: "restrict" }), interactionType: varchar("interaction_type", { length: 50 }).notNull(), severity: varchar("severity", { length: 40 }).notNull(), description: text("description").notNull(), mechanism: text("mechanism"), clinicalConsequence: text("clinical_consequence"), recommendation: text("recommendation"), conditions: text("conditions"), sourceId: text("source_id").notNull().references(() => drugInformationSource.id, { onDelete: "restrict" }), sourcePublishedAt: date("source_published_at", { mode: "string" }), lastVerifiedAt: timestamp("last_verified_at"), status: varchar("status", { length: 30 }).notNull().default("PENDING_REVIEW"), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").defaultNow().notNull() }, (t) => [uniqueIndex("drug_interaction_pair_unique").on(sql`LEAST(${t.ingredientAId}, ${t.ingredientBId})`, sql`GREATEST(${t.ingredientAId}, ${t.ingredientBId})`), index("drug_interaction_severity_idx").on(t.severity), index("drug_interaction_status_idx").on(t.status)]);
+export const adverseEffect = pgTable("adverse_effect", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), ingredientId: text("ingredient_id").references(() => activeIngredient.id, { onDelete: "cascade" }), medicationId: text("medication_id").references(() => medication.id, { onDelete: "cascade" }), name: varchar("name", { length: 255 }).notNull(), description: text("description"), frequency: varchar("frequency", { length: 40 }), severity: varchar("severity", { length: 50 }), population: text("population"), precaution: text("precaution"), sourceId: text("source_id").notNull().references(() => drugInformationSource.id, { onDelete: "restrict" }), lastVerifiedAt: timestamp("last_verified_at"), status: varchar("status", { length: 30 }).notNull().default("PENDING_REVIEW"), createdAt: timestamp("created_at").defaultNow().notNull() });
+export const contraindication = pgTable("contraindication", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), medicationId: text("medication_id").references(() => medication.id, { onDelete: "cascade" }), ingredientId: text("ingredient_id").references(() => activeIngredient.id, { onDelete: "cascade" }), category: varchar("category", { length: 100 }).notNull(), description: text("description").notNull(), conditions: text("conditions"), sourceId: text("source_id").notNull().references(() => drugInformationSource.id, { onDelete: "restrict" }), status: varchar("status", { length: 30 }).notNull().default("PENDING_REVIEW"), lastVerifiedAt: timestamp("last_verified_at") });
+export const precaution = pgTable("precaution", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), medicationId: text("medication_id").references(() => medication.id, { onDelete: "cascade" }), ingredientId: text("ingredient_id").references(() => activeIngredient.id, { onDelete: "cascade" }), category: varchar("category", { length: 100 }).notNull(), description: text("description").notNull(), conditions: text("conditions"), sourceId: text("source_id").notNull().references(() => drugInformationSource.id, { onDelete: "restrict" }), status: varchar("status", { length: 30 }).notNull().default("PENDING_REVIEW"), lastVerifiedAt: timestamp("last_verified_at") });
+export const drugInformationReview = pgTable("drug_information_review", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), entityType: varchar("entity_type", { length: 50 }).notNull(), entityId: text("entity_id").notNull(), previousStatus: varchar("previous_status", { length: 30 }), newStatus: varchar("new_status", { length: 30 }).notNull(), reviewerUserId: text("reviewer_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), note: text("note"), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("drug_information_review_entity_idx").on(t.entityType, t.entityId)]);
+export const drugInformationEvidence = pgTable("drug_information_evidence", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), entityType: varchar("entity_type", { length: 50 }).notNull(), entityId: text("entity_id").notNull(), sourceId: text("source_id").notNull().references(() => drugInformationSource.id, { onDelete: "restrict" }), note: text("note"), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("drug_information_evidence_entity_idx").on(t.entityType, t.entityId)]);
 
-export const account = pgTable(
-  "account",
-  {
-    id: text("id").primaryKey(),
-    accountId: text("account_id").notNull(),
-    providerId: text("provider_id").notNull(),
-    userId: text("user_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    accessToken: text("access_token"),
-    refreshToken: text("refresh_token"),
-    idToken: text("id_token"),
-    accessTokenExpiresAt: timestamp("access_token_expires_at"),
-    refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
-    scope: text("scope"),
-    password: text("password"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .$onUpdate(() => /* @__PURE__ */ new Date())
-      .notNull(),
-  },
-  (table) => [index("account_userId_idx").on(table.userId)],
-);
+export const medicalRecord = pgTable("medical_record", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().unique().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), recordNumber: varchar("record_number", { length: 50 }).notNull().unique(), status: varchar("status", { length: 30 }).notNull().default("ACTIVE"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").defaultNow().notNull() }, (t) => [index("medical_record_etablissement_idx").on(t.etablissementId)]);
+export const medicalHistory = pgTable("medical_history", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), type: varchar("type", { length: 50 }).notNull(), description: text("description").notNull(), startedAt: date("started_at", { mode: "string" }), endedAt: date("ended_at", { mode: "string" }), status: varchar("status", { length: 30 }).notNull().default("HISTORICAL"), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("medical_history_patient_date_idx").on(t.patientId, t.createdAt), index("medical_history_etablissement_idx").on(t.etablissementId)]);
+export const patientAllergy = pgTable("patient_allergy", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), allergyType: varchar("allergy_type", { length: 50 }).notNull(), substance: varchar("substance", { length: 255 }).notNull(), manifestations: text("manifestations"), severity: varchar("severity", { length: 30 }), discoveredAt: date("discovered_at", { mode: "string" }), informationSource: text("information_source"), status: varchar("status", { length: 30 }).notNull().default("SUSPECTED"), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("patient_allergy_patient_idx").on(t.patientId), index("patient_allergy_etablissement_idx").on(t.etablissementId)]);
+export const patientDiagnosis = pgTable("patient_diagnosis", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), name: varchar("name", { length: 255 }).notNull(), code: varchar("code", { length: 100 }), description: text("description"), diagnosedAt: date("diagnosed_at", { mode: "string" }), status: varchar("status", { length: 30 }).notNull().default("ACTIVE"), certainty: varchar("certainty", { length: 30 }).notNull().default("CONFIRMED"), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("patient_diagnosis_patient_idx").on(t.patientId), index("patient_diagnosis_etablissement_idx").on(t.etablissementId)]);
+export const consultation = pgTable("consultation", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), doctorId: text("doctor_id").notNull().references(() => doctor.id, { onDelete: "restrict" }), diagnosisId: text("diagnosis_id").references(() => patientDiagnosis.id, { onDelete: "set null" }), occurredAt: timestamp("occurred_at").notNull(), reason: text("reason").notNull(), symptoms: text("symptoms"), history: text("history"), examination: text("examination"), diagnosticHypothesis: text("diagnostic_hypothesis"), conclusion: text("conclusion"), plan: text("plan"), recommendations: text("recommendations"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("consultation_patient_date_idx").on(t.patientId, t.occurredAt), index("consultation_diagnosis_idx").on(t.diagnosisId), index("consultation_etablissement_idx").on(t.etablissementId)]);
+export const vitalSign = pgTable("vital_sign", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), measurementType: varchar("measurement_type", { length: 50 }).notNull(), value: varchar("value", { length: 100 }).notNull(), unit: varchar("unit", { length: 30 }).notNull(), measuredAt: timestamp("measured_at").notNull(), source: varchar("source", { length: 100 }), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("vital_sign_patient_date_idx").on(t.patientId, t.measuredAt), index("vital_sign_etablissement_idx").on(t.etablissementId)]);
+export const medicalRecordAuditLog = pgTable("medical_record_audit_log", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), actorUserId: text("actor_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), action: varchar("action", { length: 50 }).notNull(), entityType: varchar("entity_type", { length: 50 }).notNull(), entityId: text("entity_id"), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("medical_record_audit_patient_date_idx").on(t.patientId, t.createdAt)]);
+// Ordonnance (F07 v1.1) : un en-tête, plusieurs lignes. Date de fin vide = traitement au long cours.
+export const prescription = pgTable("prescription", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), doctorId: text("doctor_id").notNull().references(() => doctor.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), diagnosisId: text("diagnosis_id").references(() => patientDiagnosis.id, { onDelete: "set null" }), status: varchar("status", { length: 20 }).notNull().default("ACTIVE"), startDate: date("start_date", { mode: "string" }).notNull(), endDate: date("end_date", { mode: "string" }), instructions: text("instructions"), statusReason: text("status_reason"), treatmentLine: integer("treatment_line"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull(), updatedAt: timestamp("updated_at").defaultNow().notNull() }, (t) => [check("prescription_treatment_line_check", sql`${t.treatmentLine} IS NULL OR ${t.treatmentLine} BETWEEN 1 AND 3`), index("prescription_patient_idx").on(t.patientId), index("prescription_etablissement_idx").on(t.etablissementId), index("prescription_doctor_idx").on(t.doctorId)]);
+// Ligne d'ordonnance versionnée : une modification ferme la version courante (valid_to) et en crée une nouvelle avec le même lineage_id.
+export const prescriptionItem = pgTable("prescription_item", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), prescriptionId: text("prescription_id").notNull().references(() => prescription.id, { onDelete: "cascade" }), lineageId: text("lineage_id").notNull(), version: integer("version").notNull().default(1), medicationId: text("medication_id").notNull().references(() => medication.id, { onDelete: "restrict" }), doseQuantity: varchar("dose_quantity", { length: 50 }).notNull(), doseUnit: varchar("dose_unit", { length: 50 }).notNull(), schedule: jsonb("schedule").notNull(), instructions: text("instructions"), validFrom: timestamp("valid_from").defaultNow().notNull(), validTo: timestamp("valid_to"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("prescription_item_prescription_idx").on(t.prescriptionId), uniqueIndex("prescription_item_current_unique").on(t.lineageId).where(sql`${t.validTo} IS NULL`)]);
+// Justification du médecin qui passe outre une alerte du contrôle de sécurité (F38), avec la copie des alertes affichées.
+export const prescriptionSafetyOverride = pgTable("prescription_safety_override", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), prescriptionId: text("prescription_id").notNull().references(() => prescription.id, { onDelete: "cascade" }), doctorId: text("doctor_id").notNull().references(() => doctor.id, { onDelete: "restrict" }), findings: jsonb("findings").notNull(), justification: text("justification").notNull(), createdAt: timestamp("created_at").defaultNow().notNull() }, (t) => [index("prescription_safety_override_prescription_idx").on(t.prescriptionId)]);
+// Journal d'audit généralisé (F32) : toute action sensible, réussie ou refusée. Remplace medical_record_audit_log (conservé en lecture, données recopiées).
+export const auditOutcome = pgEnum("audit_outcome", ["SUCCESS", "DENIED"]);
+export const auditLog = pgTable("audit_log", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }), actorRole: varchar("actor_role", { length: 60 }), patientId: text("patient_id").references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").references(() => etablissement.id, { onDelete: "set null" }), action: varchar("action", { length: 50 }).notNull(), entityType: varchar("entity_type", { length: 50 }).notNull(), entityId: text("entity_id"), outcome: auditOutcome("outcome").notNull().default("SUCCESS"), reason: varchar("reason", { length: 60 }), ip: varchar("ip", { length: 64 }), metadata: jsonb("metadata"), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("audit_log_patient_idx").on(t.patientId, t.createdAt), index("audit_log_actor_idx").on(t.actorUserId, t.createdAt), index("audit_log_etablissement_idx").on(t.etablissementId, t.createdAt), index("audit_log_outcome_idx").on(t.outcome, t.createdAt)]);
+// Consentements du patient (F39) : chaque accord ou retrait est une ligne (jamais modifiée), avec la version du texte accepté. L'état courant = la dernière ligne par type.
+export const consentType = pgEnum("consent_type", ["CARE", "RESEARCH"]);
+export const consentAction = pgEnum("consent_action", ["GRANTED", "REVOKED"]);
+export const patientConsent = pgTable("patient_consent", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), type: consentType("type").notNull(), action: consentAction("action").notNull(), textVersion: varchar("text_version", { length: 20 }).notNull(), actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("patient_consent_patient_idx").on(t.patientId, t.type, t.createdAt)]);
+// Lignes thérapeutiques ARV (F07) : chaque mise en place ou changement de ligne, avec sa cause (statistiques F27). Jamais modifié.
+export const lineChangeReason = pgEnum("line_change_reason", ["INITIAL", "TREATMENT_FAILURE", "ADVERSE_EFFECTS", "INTERACTIONS", "STOCK_OUT", "SIMPLIFICATION", "OTHER"]);
+export const treatmentLineChange = pgTable("treatment_line_change", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), prescriptionId: text("prescription_id").notNull().references(() => prescription.id, { onDelete: "restrict" }), fromLine: integer("from_line"), toLine: integer("to_line").notNull(), reason: lineChangeReason("reason").notNull(), note: text("note"), decidedByUserId: text("decided_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("treatment_line_change_patient_idx").on(t.patientId, t.createdAt), index("treatment_line_change_etablissement_idx").on(t.etablissementId, t.createdAt)]);
 
-export const verification = pgTable(
-  "verification",
-  {
-    id: text("id").primaryKey(),
-    identifier: text("identifier").notNull(),
-    value: text("value").notNull(),
-    expiresAt: timestamp("expires_at").notNull(),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => /* @__PURE__ */ new Date())
-      .notNull(),
-  },
-  (table) => [index("verification_identifier_idx").on(table.identifier)],
-);
+export default { user, session, account, verification, etablissement, hospitalAdmin, doctor, intern, patient, patientInvitation, patientAssignment, activeIngredient, therapeuticClass, medication, medicationIngredient, medicationClass, drugInformationSource, drugInteraction, adverseEffect, contraindication, precaution, drugInformationReview, drugInformationEvidence, medicalRecord, medicalHistory, patientAllergy, consultation, patientDiagnosis, vitalSign, medicalRecordAuditLog, prescription, prescriptionItem, prescriptionSafetyOverride, auditLog, patientConsent, treatmentLineChange };
 
-// Others tables
+/** Prises prévues (F08 v1.1) : générées en fenêtre glissante de 14 jours, uniques par (version de ligne, heure UTC). */
+export const doseStatus = pgEnum("dose_status", ["PENDING", "TAKEN", "TAKEN_LATE", "NOT_TAKEN", "MISSED", "CANCELLED"]);
 
-export const etablissement = pgTable("etablissement", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => randomUUID()),
-  name: varchar("name", { length: 255 }).notNull().unique(),
-  email: varchar("email", { length: 255 }).notNull(),
-  phone: varchar("phone", { length: 20 }).notNull(),
-  address: varchar("address", { length: 255 }).notNull(),
-  logo: text("logo").$default(() => "https://via.placeholder.com/150"),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  ...timestamps,
-});
+export const scheduledDose = pgTable("scheduled_dose", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), prescriptionId: text("prescription_id").notNull().references(() => prescription.id, { onDelete: "restrict" }), prescriptionItemId: text("prescription_item_id").notNull().references(() => prescriptionItem.id, { onDelete: "restrict" }), medicationId: text("medication_id").notNull().references(() => medication.id, { onDelete: "restrict" }), scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(), localDate: date("local_date", { mode: "string" }).notNull(), localTime: varchar("local_time", { length: 5 }).notNull(), timeZone: varchar("time_zone", { length: 64 }).notNull(), responseDeadlineAt: timestamp("response_deadline_at", { withTimezone: true }).notNull(), status: doseStatus("status").notNull().default("PENDING"), respondedAt: timestamp("responded_at", { withTimezone: true }), delayMinutes: integer("delay_minutes"), snoozeCount: integer("snooze_count").notNull().default(0), statusChangedAt: timestamp("status_changed_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [uniqueIndex("scheduled_dose_item_time_unique").on(t.prescriptionItemId, t.scheduledAt), index("scheduled_dose_patient_time_idx").on(t.patientId, t.scheduledAt), index("scheduled_dose_prescription_time_idx").on(t.prescriptionId, t.scheduledAt), index("scheduled_dose_pending_deadline_idx").on(t.responseDeadlineAt).where(sql`${t.status} = 'PENDING'`)]);
 
-/** Profil d'administration rattaché à un compte et à un établissement. */
-export const hospitalAdmin = pgTable(
-  "hospital_admin",
-  {
-    id: text("id")
-      .primaryKey()
-      .$defaultFn(() => randomUUID()),
-    userId: text("user_id")
-      .notNull()
-      .unique()
-      .references(() => user.id, { onDelete: "cascade" }),
-    etablissementId: text("etablissement_id")
-      .notNull()
-      .references(() => etablissement.id, { onDelete: "cascade" }),
-    profession: varchar("profession", { length: 50 }).notNull(),
-    telephone: varchar("telephone", { length: 15 }).notNull(),
-    previousRole: text("previous_role").notNull().default("patient"),
-    ...timestamps,
-  },
-  (table) => [index("hospital_admin_etablissementId_idx").on(table.etablissementId)],
-);
+/** Réponses du patient (F11 à F13 v1.1) : journal jamais modifié ni supprimé. L'identifiant est créé par l'appareil, ce qui rend un renvoi sans effet. */
+export const doseEventType = pgEnum("dose_event_type", ["TAKEN", "NOT_TAKEN", "SNOOZED"]);
+export const doseReasonCode = pgEnum("dose_reason_code", ["FORGOT", "SIDE_EFFECT", "FEELS_BETTER", "FEELS_WORSE", "FEAR_SIDE_EFFECTS", "OUT_OF_STOCK", "NO_ACCESS", "SCHEDULE_HARD", "COST", "VOLUNTARY_STOP", "OTHER"]);
 
-/** Profil médical rattaché à un compte Better Auth et à son établissement. */
-export const doctor = pgTable(
-  "doctor",
-  {
-    id: text("id")
-      .primaryKey()
-      .$defaultFn(() => randomUUID()),
-    userId: text("user_id")
-      .notNull()
-      .unique()
-      .references(() => user.id, { onDelete: "cascade" }),
-    specialty: varchar("specialty", { length: 100 }).notNull(),
-    department: varchar("department", { length: 100 }).notNull(),
-    professionalId: varchar("professional_id", { length: 100 }).unique(),
-    phone: varchar("phone", { length: 20 }),
-    status: varchar("status", { length: 20 }).notNull().default("active"),
-    etablissementId: text("etablissement_id")
-      .notNull()
-      .references(() => etablissement.id, { onDelete: "cascade" }),
-    previousRole: text("previous_role").notNull().default("patient"),
-    ...timestamps,
-  },
-  (table) => [index("doctor_etablissementId_idx").on(table.etablissementId)],
-);
+export const doseEvent = pgTable("dose_event", { id: text("id").primaryKey(), scheduledDoseId: text("scheduled_dose_id").notNull().references(() => scheduledDose.id, { onDelete: "restrict" }), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), type: doseEventType("type").notNull(), deviceTime: timestamp("device_time", { withTimezone: true }).notNull(), receivedAt: timestamp("received_at", { withTimezone: true }).defaultNow().notNull(), source: varchar("source", { length: 20 }).notNull(), resultingStatus: doseStatus("resulting_status").notNull(), actorUserId: text("actor_user_id").notNull().references(() => user.id, { onDelete: "restrict" }) }, (t) => [index("dose_event_dose_idx").on(t.scheduledDoseId), index("dose_event_patient_time_idx").on(t.patientId, t.receivedAt)]);
 
-/** Profil complémentaire rattaché à un compte Better Auth. */
-export const patient = pgTable(
-  "patient",
-  {
-    id: text("id")
-      .primaryKey()
-      .$defaultFn(() => randomUUID()),
-    userId: text("user_id")
-      .notNull()
-      .unique()
-      .references(() => user.id, { onDelete: "cascade" }),
-    dateOfBirth: date("date_of_birth", { mode: "string" }).notNull(),
-    placeOfBirth: varchar("place_of_birth", { length: 255 }).notNull(),
-    residence: varchar("residence", { length: 255 }).notNull(),
-    phone: varchar("phone", { length: 20 }).notNull(),
-    situation: varchar("situation", { length: 20 }).notNull(),
-    profession: varchar("profession", { length: 100 }).notNull(),
-    gender: varchar("gender", { length: 20 }).notNull(),
-    etablissementId: text("etablissement_id").references(() => etablissement.id, { onDelete: "set null" }),
-    ...timestamps,
-  },
-  (table) => [
-    index("patient_userId_idx").on(table.userId),
-    index("patient_etablissementId_idx").on(table.etablissementId),
-  ],
-);
+export const doseEventReason = pgTable("dose_event_reason", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), doseEventId: text("dose_event_id").notNull().references(() => doseEvent.id, { onDelete: "restrict" }), code: doseReasonCode("code").notNull(), detail: text("detail") }, (t) => [uniqueIndex("dose_event_reason_unique").on(t.doseEventId, t.code)]);
 
-// Export the schema as a default export
+/** Effets indésirables déclarés par le patient (F18) ; à ne pas confondre avec `adverse_effect`, les effets connus d'un médicament. */
+export const sideEffectSeverity = pgEnum("side_effect_severity", ["MILD", "MODERATE", "SEVERE"]);
+export const sideEffectStatus = pgEnum("side_effect_status", ["NEW", "REVIEWED"]);
 
-export default {
-  user,
-  session,
-  account,
-  verification,
-  etablissement,
-  hospitalAdmin,
-  doctor,
-  patient,
-};
+export const sideEffectReport = pgTable("side_effect_report", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), medicationId: text("medication_id").references(() => medication.id, { onDelete: "restrict" }), scheduledDoseId: text("scheduled_dose_id").references(() => scheduledDose.id, { onDelete: "restrict" }), description: text("description").notNull(), severity: sideEffectSeverity("severity").notNull(), startedOn: date("started_on", { mode: "string" }), status: sideEffectStatus("status").notNull().default("NEW"), reviewedByUserId: text("reviewed_by_user_id").references(() => user.id, { onDelete: "restrict" }), reviewedAt: timestamp("reviewed_at", { withTimezone: true }), doctorNote: text("doctor_note"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("side_effect_report_patient_idx").on(t.patientId, t.createdAt), index("side_effect_report_etablissement_status_idx").on(t.etablissementId, t.status)]);
+
+/**
+ * Ce que le patient prend en plus de ses ordonnances (plantes, automédication, compléments, alcool), déclaré par lui ou par son médecin.
+ * `ingredientId` / `medicationId` rattachent la prise à la base de connaissances pour l'analyse des interactions ; une saisie libre non reconnue reste sans rattachement.
+ * Jamais supprimée : le patient indique qu'il a arrêté (`stoppedOn`).
+ */
+export const intakeCategory = pgEnum("intake_category", ["PLANT", "SELF_MEDICATION", "SUPPLEMENT", "ALCOHOL", "OTHER"]);
+export const intakeFrequency = pgEnum("intake_frequency", ["DAILY", "WEEKLY", "OCCASIONAL"]);
+export const patientOtherIntake = pgTable("patient_other_intake", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), category: intakeCategory("category").notNull(), name: varchar("name", { length: 255 }).notNull(), ingredientId: text("ingredient_id").references(() => activeIngredient.id, { onDelete: "restrict" }), medicationId: text("medication_id").references(() => medication.id, { onDelete: "restrict" }), frequency: intakeFrequency("frequency").notNull(), details: text("details"), startedOn: date("started_on", { mode: "string" }), stoppedOn: date("stopped_on", { mode: "string" }), declaredByUserId: text("declared_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("patient_other_intake_patient_idx").on(t.patientId, t.createdAt)]);
+
+/**
+ * Suivi biologique du VIH : charge virale (copies/mL) et CD4 (cellules/µL), saisis par le médecin.
+ * Une charge virale sous le seuil de détection du laboratoire se note `belowDetection` (valeur nulle, seuil facultatif).
+ * Un résultat saisi par erreur n'est jamais effacé : il est retiré (`retractedAt`, motif) et ne compte plus dans les calculs.
+ */
+export const hivLabType = pgEnum("hiv_lab_type", ["VIRAL_LOAD", "CD4"]);
+export const hivLabResult = pgTable("hiv_lab_result", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), type: hivLabType("type").notNull(), value: integer("value"), belowDetection: boolean("below_detection").notNull().default(false), detectionLimit: integer("detection_limit"), sampledOn: date("sampled_on", { mode: "string" }).notNull(), laboratory: varchar("laboratory", { length: 255 }), notes: text("notes"), createdByUserId: text("created_by_user_id").notNull().references(() => user.id, { onDelete: "restrict" }), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), retractedAt: timestamp("retracted_at", { withTimezone: true }), retractedByUserId: text("retracted_by_user_id").references(() => user.id, { onDelete: "restrict" }), retractionReason: text("retraction_reason") }, (t) => [index("hiv_lab_result_patient_idx").on(t.patientId, t.type, t.sampledOn), check("hiv_lab_result_value_check", sql`(${t.value} IS NOT NULL AND ${t.value} >= 0 AND NOT ${t.belowDetection}) OR (${t.value} IS NULL AND ${t.belowDetection} AND ${t.type} = 'VIRAL_LOAD')`)]);
+
+/** Alertes pour l'équipe soignante (F21 à F23 v1.1) : une seule alerte active par patient et par règle (pas de répétition). */
+export const alertType = pgEnum("alert_type", ["CONSECUTIVE_MISSED", "LOW_ADHERENCE", "SIDE_EFFECT", "INTERACTION", "VIROLOGICAL", "LOW_CD4"]);
+export const alertSeverity = pgEnum("alert_severity", ["LOW", "MEDIUM", "HIGH"]);
+export const alertStatus = pgEnum("alert_status", ["OPEN", "ACKNOWLEDGED", "RESOLVED"]);
+
+export const alert = pgTable("alert", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), patientId: text("patient_id").notNull().references(() => patient.id, { onDelete: "restrict" }), etablissementId: text("etablissement_id").notNull().references(() => etablissement.id, { onDelete: "restrict" }), type: alertType("type").notNull(), severity: alertSeverity("severity").notNull(), status: alertStatus("status").notNull().default("OPEN"), title: varchar("title", { length: 255 }).notNull(), message: text("message").notNull(), data: jsonb("data"), sideEffectReportId: text("side_effect_report_id").references(() => sideEffectReport.id, { onDelete: "restrict" }), acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }), acknowledgedByUserId: text("acknowledged_by_user_id").references(() => user.id, { onDelete: "restrict" }), resolvedAt: timestamp("resolved_at", { withTimezone: true }), resolvedByUserId: text("resolved_by_user_id").references(() => user.id, { onDelete: "restrict" }), resolutionNote: text("resolution_note"), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("alert_etablissement_status_idx").on(t.etablissementId, t.status), index("alert_patient_idx").on(t.patientId, t.createdAt), uniqueIndex("alert_active_rule_unique").on(t.patientId, t.type).where(sql`${t.status} <> 'RESOLVED' AND ${t.type} <> 'SIDE_EFFECT'`), uniqueIndex("alert_side_effect_unique").on(t.sideEffectReportId)]);
+
+/** Historique d'une alerte : jamais modifié ni supprimé. `actorUserId` nul = action du système. */
+export const alertEvent = pgTable("alert_event", { id: text("id").primaryKey().$defaultFn(() => randomUUID()), alertId: text("alert_id").notNull().references(() => alert.id, { onDelete: "restrict" }), action: varchar("action", { length: 30 }).notNull(), actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "restrict" }), note: text("note"), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull() }, (t) => [index("alert_event_alert_idx").on(t.alertId, t.createdAt)]);

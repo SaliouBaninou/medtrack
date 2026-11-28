@@ -45,6 +45,8 @@ export const createEtablissementSchema = z.object({
   phone: phoneSchema,
   address: addressSchema,
   logo: logoSchema.optional(),
+  province: z.enum(["ESTUAIRE", "HAUT_OGOOUE", "MOYEN_OGOOUE", "NGOUNIE", "NYANGA", "OGOOUE_IVINDO", "OGOOUE_LOLO", "OGOOUE_MARITIME", "WOLEU_NTEM"]).nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
 });
 
 // ===============================
