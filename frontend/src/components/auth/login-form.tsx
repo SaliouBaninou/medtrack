@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
+import { useState } from "react"
 import { NavLink, useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
@@ -18,12 +19,14 @@ import { cn } from "cn"
 import { toast } from "sonner"
 import { Spinner } from "../ui/spinner"
 import { getDashboardPath } from "@/lib/auth-routing"
+import { api } from "@/lib/api"
 
 export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
   const navigate = useNavigate()
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
 
   const form = useForm<TypeSignInSchema>({
     resolver: zodResolver(signInSchema),
@@ -41,6 +44,13 @@ export function LoginForm({
       },
       {
         onSuccess: (ctx) => {
+          const associationCode = sessionStorage.getItem("medtrack:association-code")
+          if (associationCode) {
+            void api.post("/patients/invitations/accept", { code: associationCode }).then(() => {
+              sessionStorage.removeItem("medtrack:association-code")
+              toast.success("Compte associé à votre médecin")
+            }).catch((error) => toast.error("Code médecin non appliqué", { description: error instanceof Error ? error.message : "Vérifiez le code auprès de votre médecin." }))
+          }
           toast.success("Connexion réussie", {
             description: "Vous êtes maintenant connecté.",
           })
@@ -59,6 +69,22 @@ export function LoginForm({
         },
       },
     )
+  }
+
+  async function onGoogleSignIn() {
+    setIsGoogleSubmitting(true)
+    await authClient.signIn.social({
+      provider: "google",
+      callbackURL: window.location.origin,
+      errorCallbackURL: `${window.location.origin}/auth/sign-in`,
+    }, {
+      onError: (ctx) => {
+        toast.error("Connexion Google impossible", {
+          description: ctx.error.message,
+        })
+        setIsGoogleSubmitting(false)
+      },
+    })
   }
 
   return (
@@ -125,7 +151,7 @@ export function LoginForm({
         <FieldSeparator>Ou continuer avec</FieldSeparator>
 
         <Field>
-          <Button variant="outline" type="button" className="w-full">
+          <Button variant="outline" type="button" className="w-full" disabled={isGoogleSubmitting} onClick={() => void onGoogleSignIn()}>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -136,7 +162,7 @@ export function LoginForm({
                 fill="currentColor"
               />
             </svg>
-            Continuer avec Google
+            {isGoogleSubmitting ? <Spinner /> : "Continuer avec Google"}
           </Button>
           <FieldDescription className="px-6 text-center">
             Vous n’avez pas encore de compte ?{" "}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { ArrowLeft, Mail, Send } from "lucide-react"
 import { toast } from "sonner"
 
@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label"
 import { authClient } from "@/lib/auth-client"
 
 export default function ForgotPassword() {
-  const [email, setEmail] = useState("")
+  // Pré-rempli quand on arrive depuis un e-mail d'invitation (compte créé par l'administrateur).
+  const [searchParams] = useSearchParams()
+  const [email, setEmail] = useState(searchParams.get("email") ?? "")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
 

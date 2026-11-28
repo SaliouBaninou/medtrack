@@ -10,3 +10,12 @@ export default function DoctorRoute() {
   if (!roles.includes("medecin")) return <Navigate to={roles.includes("admin") || roles.includes("superadmin") ? "/admin" : "/"} replace />
   return <Outlet />
 }
+
+export function InternRoute() {
+  const { data: session, isPending } = authClient.useSession()
+  if (isPending) return <AdminLoadingScreen administrator />
+  if (!session) return <Navigate to="/auth/sign-in" replace />
+  const roles = String(session.user.role ?? "").split(",").map((role) => role.trim())
+  if (!roles.includes("stagiaire")) return <Navigate to={roles.includes("medecin") ? "/medecin" : roles.includes("admin") || roles.includes("superadmin") ? "/admin" : "/"} replace />
+  return <Outlet />
+}

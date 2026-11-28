@@ -1,5 +1,18 @@
 const API_BASE_URL = import.meta.env.VITE_BETTER_AUTH_URL || "http://localhost:3000"
 
+/** Erreur d'API : garde le code HTTP et le corps de la réponse (ex. alertes de sécurité renvoyées avec un 409). */
+export class ApiError extends Error {
+  readonly status: number
+  readonly data: unknown
+
+  constructor(message: string, status: number, data: unknown) {
+    super(message)
+    this.name = "ApiError"
+    this.status = status
+    this.data = data
+  }
+}
+
 /**
  * Client HTTP de base avec gestion des erreurs.
  * Les credentials (cookies de session Better Auth) sont toujours envoyés.
@@ -25,7 +38,7 @@ async function request<T>(
     const message =
       (data as { message?: string }).message ??
       `Erreur HTTP ${response.status}`
-    throw new Error(message)
+    throw new ApiError(message, response.status, data)
   }
 
   return data as T

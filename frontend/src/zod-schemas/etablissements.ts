@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { PROVINCES } from "@/lib/provinces"
 
 // ---- Champs de base réutilisables ----
 
@@ -41,6 +42,9 @@ export const createEtablissementSchema = z.object({
   phone: phoneSchema,
   address: addressSchema,
   logo: logoSchema,
+  /** Province : sert aux statistiques régionales. Chaîne vide = non renseignée. */
+  province: z.enum(PROVINCES).or(z.literal("")).nullable().optional(),
+  city: z.string().trim().max(100, { message: "La ville ne peut pas dépasser 100 caractères" }).nullable().optional(),
 })
 
 export const updateEtablissementSchema = createEtablissementSchema.partial().refine(
@@ -58,6 +62,8 @@ export interface Etablissement {
   email: string
   phone: string
   address: string
+  province?: (typeof PROVINCES)[number] | null
+  city?: string | null
   logo?: string | null
   userId?: string
   user_id?: string

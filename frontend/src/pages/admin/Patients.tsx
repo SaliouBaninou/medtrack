@@ -2,7 +2,7 @@ import * as React from "react"
 import { useQueryState, parseAsInteger, parseAsString } from "nuqs"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Activity, Ban, ChevronLeft, ChevronRight, Eye, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react"
+import { Activity, Ban, ChevronLeft, ChevronRight, Eye, Loader2, Pencil, RefreshCw, Search, ShieldCheck, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useAssignPatient, useDeletePatient, usePatients, useSetPatientBan, useUnassignedPatients, useUpdatePatient, patientName } from "@/hooks/use-patients"
+import { useDeletePatient, usePatients, useSetPatientBan, useUpdatePatient, patientName } from "@/hooks/use-patients"
 import { patientSchema, type Patient, type PatientInput } from "@/zod-schemas/patients"
 import { authClient } from "@/lib/auth-client"
 
@@ -49,10 +49,6 @@ export default function Patients() {
   const totalPages = Math.max(pagination?.totalPages ?? 1, 1)
   const remove = useDeletePatient()
   const ban = useSetPatientBan()
-  const assign = useAssignPatient()
-  const [assignOpen, setAssignOpen] = React.useState(false)
-  const [assignSearch, setAssignSearch] = React.useState("")
-  const unassignedQuery = useUnassignedPatients(assignSearch.trim())
   const [dialog, setDialog] = React.useState<"edit" | "detail" | null>(null)
   const [selected, setSelected] = React.useState<Patient | null>(null)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
@@ -76,23 +72,13 @@ export default function Patients() {
       toast.error("Action impossible", { description: error instanceof Error ? error.message : "Une erreur est survenue." })
     }
   }
-  const assignPatient = async (patientId: string, name: string) => {
-    try {
-      await assign.mutateAsync(patientId)
-      toast.success("Patient associé à votre hôpital", { description: name })
-      setAssignOpen(false)
-      setAssignSearch("")
-    } catch (error) {
-      toast.error("Association impossible", { description: error instanceof Error ? error.message : "Une erreur est survenue." })
-    }
-  }
   const date = (value?: string | null) => value && !Number.isNaN(new Date(value).getTime()) ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value)) : "—"
   const createdDate = (patient: Patient) => date(patient.createdAt ?? patient.created_at)
   const detailFields = (patient: Patient) => [["Nom", patientName(patient)], ["E-mail", patient.user?.email ?? "—"], ["Téléphone", patient.phone], ["Date de naissance", date(patient.dateOfBirth)], ["Lieu de naissance", patient.placeOfBirth], ["Résidence", patient.residence], ["Genre", patient.gender], ["Situation familiale", patient.situation], ["Profession", patient.profession], ["Inscrit le", createdDate(patient)]]
 
   return <div className="w-full space-y-6 px-4 py-6 md:px-8 lg:px-10 animate-in fade-in duration-300">
     <div className="sticky top-0 z-20 -mx-4 space-y-4 border-b border-border/40 bg-background/95 px-4 pb-5 pt-2 shadow-xs backdrop-blur-md md:-mx-8 md:px-8 lg:-mx-10 lg:px-10">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center"><div><h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Patients</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{isHospitalAdmin ? "Patients associés à votre établissement. Recherchez, consultez et gérez leurs profils." : "Annuaire des patients. Consultez leurs coordonnées et gérez leurs profils."}</p></div><div className="flex gap-2 self-start">{isHospitalAdmin && <Button size="sm" onClick={() => setAssignOpen(true)}><UserPlus className="mr-1.5 size-4" />Associer un patient</Button>}<Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={`mr-1.5 h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} />Actualiser</Button></div></div>
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center"><div><h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Patients</h1><p className="mt-1 max-w-3xl text-sm text-muted-foreground">{isHospitalAdmin ? "Patients rattachés à votre établissement. Leur suivi médical est assuré par leur médecin." : "Annuaire des patients. Consultez leurs coordonnées et gérez leurs profils."}</p></div><div className="flex gap-2 self-start"><Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}><RefreshCw className={`mr-1.5 h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} />Actualiser</Button></div></div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Card className="border-border/50 bg-card/70"><CardContent className="flex items-center gap-3 p-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300"><Users className="h-4 w-4" /></span><div><p className="text-xs text-muted-foreground">Profils patients</p><p className="text-xl font-bold">{query.isLoading ? "—" : total}</p></div></CardContent></Card><Card className="border-border/50 bg-card/70"><CardContent className="flex items-center gap-3 p-3.5"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300"><Activity className="h-4 w-4" /></span><div><p className="text-xs text-muted-foreground">Affichés sur cette page</p><p className="text-xl font-bold">{patients.length}</p></div></CardContent></Card></div>
     </div>
     <Card className="overflow-hidden rounded-xl border-border/60"><div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-semibold">Annuaire des patients</h2><p className="text-xs text-muted-foreground">Rechercher par nom, e-mail, téléphone ou résidence</p></div><div className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="Rechercher un patient…" className="pl-9" /></div></div>
@@ -101,6 +87,5 @@ export default function Patients() {
     </Card>
     <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) { setDialog(null); setSelected(null) } }}><DialogContent className="sm:max-w-xl"><DialogHeader><DialogTitle>{dialog === "edit" ? "Modifier le profil patient" : "Dossier patient"}</DialogTitle><DialogDescription>{dialog === "detail" ? "Informations du profil patient." : "Les coordonnées du compte (nom et e-mail) sont gérées séparément."}</DialogDescription></DialogHeader>{dialog === "detail" && selected ? <div className="grid gap-4 py-2 sm:grid-cols-2">{detailFields(selected).map(([label, value]) => <div key={label} className="space-y-1"><p className="text-xs text-muted-foreground">{label}</p><p className="text-sm font-medium">{value || "—"}</p></div>)}</div> : dialog === "edit" && selected ? <PatientForm key={selected.id} patient={selected} busy={edit.isPending} onSubmit={(data) => void submit(data)} onCancel={() => setDialog(null)} /> : null}</DialogContent></Dialog>
     <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Supprimer ce profil patient ?</AlertDialogTitle><AlertDialogDescription>Le profil de {selected ? patientName(selected) : "ce patient"} sera supprimé. Son compte utilisateur ne sera pas supprimé.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Annuler</AlertDialogCancel><AlertDialogAction disabled={remove.isPending} onClick={(event) => { event.preventDefault(); void deletePatient() }}>{remove.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Supprimer</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-    <Dialog open={assignOpen} onOpenChange={(open) => { setAssignOpen(open); if (!open) setAssignSearch("") }}><DialogContent className="sm:max-w-lg"><DialogHeader><DialogTitle>Associer un patient</DialogTitle><DialogDescription>Recherchez un profil existant par e-mail ou nom pour le rattacher à votre établissement.</DialogDescription></DialogHeader><div className="space-y-3"><Input value={assignSearch} onChange={(event) => setAssignSearch(event.target.value)} placeholder="Saisir au moins 3 caractères…" autoFocus />{assignSearch.trim().length < 3 ? <p className="text-sm text-muted-foreground">Saisissez au moins 3 caractères pour lancer la recherche.</p> : unassignedQuery.isFetching ? <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div> : unassignedQuery.isError ? <p className="text-sm text-destructive">Impossible de rechercher les patients.</p> : unassignedQuery.data?.patients?.length ? <div className="max-h-72 space-y-2 overflow-y-auto">{unassignedQuery.data.patients.map((candidate) => <button key={candidate.id} type="button" disabled={assign.isPending} onClick={() => void assignPatient(candidate.id, candidate.name)} className="flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors hover:bg-muted disabled:opacity-50"><span className="min-w-0"><span className="block truncate font-medium">{candidate.name}</span><span className="block truncate text-sm text-muted-foreground">{candidate.email}</span></span>{assign.isPending ? <Loader2 className="ml-3 size-4 animate-spin" /> : <UserPlus className="ml-3 size-4" />}</button>)}</div> : <p className="text-sm text-muted-foreground">Aucun profil patient non associé trouvé.</p>}</div></DialogContent></Dialog>
   </div>
 }

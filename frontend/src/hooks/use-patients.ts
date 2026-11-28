@@ -4,6 +4,12 @@ import type { Patient, PatientInput, PatientsResponse } from "@/zod-schemas/pati
 
 export const patientsKey = ["patients"] as const
 
+export function useCreatePatientInvitation() {
+  return useMutation({
+    mutationFn: () => api.post<{ success: boolean; code: string; expiresAt: string; message: string }>("/patients/invitations", {}),
+  })
+}
+
 export function usePatients(page: number, limit: number, search: string) {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) })
   if (search) params.set("search", search)
@@ -34,22 +40,6 @@ export function useSetPatientBan() {
   return useMutation({
     mutationFn: (data: { id: string; banned: boolean }) =>
       api.post<{ success: boolean; message: string }>(`/patients/${data.id}/${data.banned ? "ban" : "unban"}`, {}),
-    onSuccess: () => client.invalidateQueries({ queryKey: patientsKey }),
-  })
-}
-
-export function useUnassignedPatients(search: string) {
-  return useQuery({
-    queryKey: [...patientsKey, "unassigned", search],
-    queryFn: () => api.get<{ success: boolean; patients: Array<{ id: string; userId: string; name: string; email: string }> }>(`/patients/unassigned?${new URLSearchParams({ search })}`),
-    enabled: search.trim().length >= 3,
-  })
-}
-
-export function useAssignPatient() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => api.post<{ success: boolean; message: string }>(`/patients/${id}/assign`, {}),
     onSuccess: () => client.invalidateQueries({ queryKey: patientsKey }),
   })
 }

@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
+import { useState } from "react"
 import { NavLink, useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
@@ -28,6 +29,7 @@ export function SignupForm({
 }: React.ComponentProps<"form">) {
 
   const navigate = useNavigate()
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
 
   const form = useForm<TypeSignUpSchema>({
     resolver: zodResolver(signUpSchema),
@@ -36,6 +38,7 @@ export function SignupForm({
       email: "",
       password: "",
       confirmPassword: "",
+      associationCode: "",
     },
   })
 
@@ -46,16 +49,33 @@ export function SignupForm({
       name: loginData.name,
     }, {
       onSuccess: () => {
+        sessionStorage.setItem("medtrack:association-code", loginData.associationCode)
         toast.success("Inscription réussie", {
           description: "Votre compte a été créé. Vérifiez maintenant votre adresse e-mail.",
         })
         form.reset()
-        navigate(`/auth/verifier-code?email=${encodeURIComponent(loginData.email)}&purpose=verification`, { replace: true })
+        navigate(`/auth/verifier-code?email=${encodeURIComponent(loginData.email)}&purpose=verification&associationCode=${encodeURIComponent(loginData.associationCode)}`, { replace: true })
       },
       onError: (ctx) => {
         toast.error("Inscription impossible", {
           description: ctx.error.message,
         })
+      },
+    })
+  }
+
+  async function onGoogleSignUp() {
+    setIsGoogleSubmitting(true)
+    await authClient.signIn.social({
+      provider: "google",
+      callbackURL: window.location.origin,
+      errorCallbackURL: `${window.location.origin}/auth/sign-up`,
+    }, {
+      onError: (ctx) => {
+        toast.error("Inscription Google impossible", {
+          description: ctx.error.message,
+        })
+        setIsGoogleSubmitting(false)
       },
     })
   }
@@ -122,6 +142,19 @@ export function SignupForm({
               {fieldState.invalid && (
                 <FieldError errors={[fieldState.error]} />
               )}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name="associationCode"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field>
+              <FieldLabel htmlFor="association-code">Code remis par votre médecin</FieldLabel>
+              <Input id="association-code" autoComplete="off" placeholder="Code d’association" {...field} onChange={(event) => field.onChange(event.target.value.toUpperCase())} />
+              <FieldDescription>Demandez ce code au médecin de votre hôpital pour rattacher votre compte.</FieldDescription>
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}
         />
@@ -197,6 +230,8 @@ export function SignupForm({
             variant="outline"
             type="button"
             className="w-full"
+            disabled={isGoogleSubmitting}
+            onClick={() => void onGoogleSignUp()}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -209,7 +244,7 @@ export function SignupForm({
               />
             </svg>
 
-            Continuer avec Google
+            {isGoogleSubmitting ? <Spinner /> : "Continuer avec Google"}
           </Button>
 
           <FieldDescription className="px-6 text-center">

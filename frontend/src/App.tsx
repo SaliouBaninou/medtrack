@@ -8,12 +8,20 @@ import Etablissements from "./pages/admin/Etablissements.tsx"
 import EtablissementAdmins from "./pages/admin/EtablissementAdmins.tsx"
 import Patients from "./pages/admin/Patients.tsx"
 import Doctors from "./pages/admin/Doctors.tsx"
+import Interns from "./pages/admin/Interns.tsx"
+import InternPatients from "./pages/intern/Patients.tsx"
 import MonProfil from "./pages/admin/MonProfil.tsx"
+import Interactions from "./pages/shared/Interactions"
+import Statistics from "./pages/admin/Statistics"
+import AuditLog from "./pages/admin/AuditLog.tsx"
 import AdminLayout from "./pages/layouts/admin-layout.tsx"
-import DoctorLayout from "./pages/layouts/doctor-layout.tsx"
+import DoctorLayout, { InternLayout } from "./pages/layouts/doctor-layout.tsx"
 import DoctorHome from "./pages/doctor/Home.tsx"
 import DoctorPatients from "./pages/doctor/Patients.tsx"
 import Treatments from "./pages/doctor/Treatments.tsx"
+import DoctorInterns from "./pages/doctor/Interns.tsx"
+import MedicalRecord from "./pages/doctor/MedicalRecord.tsx"
+import MedicationLibrary from "./pages/shared/MedicationLibrary.tsx"
 
 import Home from "./pages/publics/Home.tsx"
 import ForgotPassword from "./pages/auth/ForgotPassword.tsx"
@@ -23,9 +31,9 @@ import ChangePassword from "./pages/auth/ChangePassword.tsx"
 
 import ProtectedRoute from "./components/auth/ProtectedRoute.tsx"
 
-import { createBrowserRouter, RouterProvider, Outlet } from "react-router"
+import { createBrowserRouter, RouterProvider, Outlet, Navigate } from "react-router"
 import AdminRoute, { AdminOnlyRoute, SuperadminRoute } from "./components/admin/RoleRoute.tsx"
-import DoctorRoute from "./components/doctor/DoctorRoute.tsx"
+import DoctorRoute, { InternRoute } from "./components/doctor/DoctorRoute.tsx"
 import { NuqsAdapter } from "nuqs/adapters/react-router/v8"
 
 function RootLayout() {
@@ -61,7 +69,23 @@ const router = createBrowserRouter([
               children: [
                 { index: true, Component: DoctorHome },
                 { path: "patients", Component: DoctorPatients },
+                { path: "patients/:patientId/dossier", Component: MedicalRecord },
                 { path: "traitements", Component: Treatments },
+                { path: "stagiaires", Component: DoctorInterns },
+                { path: "medicaments", Component: MedicationLibrary },
+                { path: "interactions", Component: Interactions },
+              ],
+            }],
+          },
+          {
+            element: <InternRoute />,
+            children: [{
+              path: "/stagiaire",
+              Component: InternLayout,
+              children: [
+                { index: true, element: <Navigate to="patients" replace /> },
+                { path: "patients", Component: InternPatients },
+                { path: "patients/:patientId/dossier", Component: MedicalRecord },
               ],
             }],
           },
@@ -83,11 +107,15 @@ const router = createBrowserRouter([
                       { path: "etablissements/:id/admins", Component: EtablissementAdmins },
                     ],
                   },
-                  { element: <AdminOnlyRoute />, children: [{ path: "medecins", Component: Doctors }] },
+                  { element: <AdminOnlyRoute />, children: [{ path: "medecins", Component: Doctors }, { path: "stagiaires", Component: Interns }] },
                   {
                     path: "patients",
                     Component: Patients,
                   },
+                  { path: "medicaments", Component: MedicationLibrary },
+                  { path: "interactions", Component: Interactions },
+                  { path: "journal", Component: AuditLog },
+                  { path: "statistiques", Component: Statistics },
                   {
                     path: "profil",
                     Component: MonProfil,

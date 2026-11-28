@@ -1,4 +1,5 @@
 import * as React from "react"
+import { PROVINCES, provinceLabels } from "@/lib/provinces"
 import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { toast } from "sonner"
@@ -213,6 +214,8 @@ function EtablissementForm({
       phone: defaultValues?.phone ?? "",
       address: defaultValues?.address ?? "",
       logo: defaultValues?.logo ?? "",
+      province: defaultValues?.province ?? "",
+      city: defaultValues?.city ?? "",
     },
   })
 
@@ -227,12 +230,14 @@ function EtablissementForm({
       phone: defaultValues?.phone ?? "",
       address: defaultValues?.address ?? "",
       logo: defaultValues?.logo ?? "",
+      province: defaultValues?.province ?? "",
+      city: defaultValues?.city ?? "",
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [defaultValues?.name, defaultValues?.email])
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-2">
+    <form onSubmit={form.handleSubmit((data) => onSubmit({ ...data, province: data.province || null, city: data.city?.trim() || null }))} className="space-y-4 py-2">
       {serverError && (
         <div className="flex items-center gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive font-medium animate-in fade-in-50">
           <AlertCircle className="h-4 w-4 shrink-0" />
@@ -347,6 +352,34 @@ function EtablissementForm({
           </div>
         )}
       />
+
+      {/* Province et ville : rattachement régional pour les statistiques */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Controller
+          name="province"
+          control={form.control}
+          render={({ field }) => (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${mode}-province`} className="text-xs font-semibold text-foreground/90">Province</Label>
+              <select id={`${mode}-province`} className="h-9.5 w-full rounded-md border bg-background px-2 text-sm" value={field.value ?? ""} onChange={(event) => field.onChange(event.target.value)}>
+                <option value="">Non renseignée</option>
+                {PROVINCES.map((code) => <option key={code} value={code}>{provinceLabels[code]}</option>)}
+              </select>
+            </div>
+          )}
+        />
+        <Controller
+          name="city"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <div className="space-y-1.5">
+              <Label htmlFor={`${mode}-city`} className="text-xs font-semibold text-foreground/90">Ville</Label>
+              <Input id={`${mode}-city`} placeholder="Ex : Libreville" className="h-9.5 text-sm" {...field} value={field.value ?? ""} />
+              {fieldState.error && <p className="text-xs text-destructive font-medium">{fieldState.error.message}</p>}
+            </div>
+          )}
+        />
+      </div>
 
       {/* Logo */}
       <Controller
@@ -1221,6 +1254,8 @@ export default function Etablissements() {
                 phone: selectedItem.phone,
                 address: selectedItem.address,
                 logo: selectedItem.logo ?? "",
+                province: selectedItem.province ?? "",
+                city: selectedItem.city ?? "",
               }}
               isSubmitting={updateMutation.isPending}
               onSubmit={handleEditSubmit}

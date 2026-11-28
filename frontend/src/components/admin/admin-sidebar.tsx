@@ -26,6 +26,10 @@ import {
   HospitalIcon,
   HeartPulseIcon,
   UserRoundIcon,
+  PillIcon,
+  GraduationCapIcon,
+  ShieldCheckIcon,
+  FlaskConicalIcon,
 } from "lucide-react"
 import { NavStructures } from "./nav-structures"
 import { NavLink } from "react-router"
@@ -45,7 +49,7 @@ const data = {
     },
     {
       title: "Statistiques",
-      url: "#",
+      url: "/admin/statistiques",
       icon: <ChartBarIcon />,
     },
     {
@@ -59,9 +63,29 @@ const data = {
       icon: <UsersIcon />,
     },
     {
+      title: "Stagiaires",
+      url: "/admin/stagiaires",
+      icon: <GraduationCapIcon />,
+    },
+    {
       title: "Patients",
       url: "/admin/patients",
       icon: <UserRoundIcon />,
+    },
+    {
+      title: "Bibliothèque médicamenteuse",
+      url: "/admin/medicaments",
+      icon: <PillIcon />,
+    },
+    {
+      title: "Substances et interactions",
+      url: "/admin/interactions",
+      icon: <FlaskConicalIcon />,
+    },
+    {
+      title: "Journal d’audit",
+      url: "/admin/journal",
+      icon: <ShieldCheckIcon />,
     },
   ],
   navSecondary: [
@@ -107,7 +131,7 @@ export function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
     .map((item) => item.title === "Équipes médicales"
       ? { ...item, title: "Médecins", url: "/admin/medecins" }
       : item)
-    .filter((item) => item.title !== "Médecins" || roles.includes("admin"))
+    .filter((item) => !["Médecins", "Stagiaires"].includes(item.title) || roles.includes("admin"))
   const structures = roles.includes("superadmin")
     ? data.structures
     : data.structures.filter((item) => item.name !== "Établissements")
