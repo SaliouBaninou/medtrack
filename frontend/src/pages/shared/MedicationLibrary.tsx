@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs"
 import { useQuery } from "@tanstack/react-query"
-import { Eye, Loader2, Pencil, Pill, Plus, Search, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react"
+import { Archive, ArchiveRestore, Eye, Loader2, Pencil, Pill, Plus, Search, Trash2, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { toast } from "sonner"
 import { api } from "@/lib/api"
 import { authClient } from "@/lib/auth-client"
@@ -105,6 +105,12 @@ export default function MedicationLibrary() {
     } catch (e) { setError(e instanceof Error ? e.message : "Enregistrement impossible.") }
     finally { setSaving(false) }
   }
+  async function toggleArchive(item: Medication) {
+    const archiving = item.status === "ACTIVE"
+    if (archiving && !window.confirm(`Archiver « ${item.brandName} » ? Il ne pourra plus être prescrit ; les ordonnances existantes le conservent.`)) return
+    try { await api.patch(`/medications/${item.id}/${archiving ? "archive" : "restore"}`, {}); toast.success(archiving ? "Médicament archivé" : "Médicament réactivé"); await list.refetch() }
+    catch (e) { toast.error(archiving ? "Archivage impossible" : "Réactivation impossible", { description: e instanceof Error ? e.message : "Réessayez." }) }
+  }
   async function remove(item: Medication) {
     if (!window.confirm(`Supprimer « ${item.brandName} » ? Cette action est définitive.`)) return
     try { await api.delete(`/medications/${item.id}`); toast.success("Médicament supprimé"); if (list.data?.items.length === 1 && page > 1) setPage(page - 1); else await list.refetch() }
@@ -118,7 +124,7 @@ export default function MedicationLibrary() {
         {list.isLoading && Array.from({ length: 5 }, (_, i) => <tr key={i}><td colSpan={7} className="px-4 py-3"><Skeleton className="h-5 w-full"/></td></tr>)}
         {list.isError && <tr><td colSpan={7} className="p-8 text-center text-destructive">Impossible de charger les médicaments. Vérifiez vos droits et la connexion à l’API.</td></tr>}
         {!list.isLoading && !list.isError && (list.data?.items.length ?? 0) === 0 && <tr><td colSpan={7} className="p-12 text-center"><Pill className="mx-auto mb-3 size-8 text-muted-foreground/50"/><p className="font-medium">Aucun médicament trouvé</p><p className="mt-1 text-muted-foreground">Ajoutez une fiche ou modifiez votre recherche.</p></td></tr>}
-        {list.data?.items.map((item) => <tr key={item.id} className="hover:bg-muted/30"><td className="px-4 py-3 font-semibold">{item.brandName}</td><td className="px-4 py-3">{item.inn || "—"}</td><td className="px-4 py-3">{item.dosage || "—"}</td><td className="px-4 py-3">{item.form || "—"}</td><td className="px-4 py-3">{item.therapeuticClasses?.length ? item.therapeuticClasses.join(", ") : "—"}</td><td className="px-4 py-3"><Badge variant={item.status === "ACTIVE" ? "secondary" : "outline"}>{item.status === "ACTIVE" ? "Actif" : "Archivé"}</Badge></td><td className="px-4 py-3"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" aria-label="Voir la fiche" title="Voir la fiche" onClick={() => void openDetails(item)}><Eye className="size-4"/></Button><Button variant="ghost" size="icon" aria-label="Modifier" title="Modifier" onClick={() => void openEdit(item)}><Pencil className="size-4"/></Button>{canDelete && <Button variant="ghost" size="icon" aria-label="Supprimer" title="Supprimer" onClick={() => void remove(item)}><Trash2 className="size-4 text-destructive"/></Button>}</div></td></tr>)}
+        {list.data?.items.map((item) => <tr key={item.id} className="hover:bg-muted/30"><td className="px-4 py-3 font-semibold">{item.brandName}</td><td className="px-4 py-3">{item.inn || "—"}</td><td className="px-4 py-3">{item.dosage || "—"}</td><td className="px-4 py-3">{item.form || "—"}</td><td className="px-4 py-3">{item.therapeuticClasses?.length ? item.therapeuticClasses.join(", ") : "—"}</td><td className="px-4 py-3"><Badge variant={item.status === "ACTIVE" ? "secondary" : "outline"}>{item.status === "ACTIVE" ? "Actif" : "Archivé"}</Badge></td><td className="px-4 py-3"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" aria-label="Voir la fiche" title="Voir la fiche" onClick={() => void openDetails(item)}><Eye className="size-4"/></Button><Button variant="ghost" size="icon" aria-label="Modifier" title="Modifier" onClick={() => void openEdit(item)}><Pencil className="size-4"/></Button><Button variant="ghost" size="icon" aria-label={item.status === "ACTIVE" ? "Archiver" : "Réactiver"} title={item.status === "ACTIVE" ? "Archiver" : "Réactiver"} onClick={() => void toggleArchive(item)}>{item.status === "ACTIVE" ? <Archive className="size-4"/> : <ArchiveRestore className="size-4"/>}</Button>{canDelete && <Button variant="ghost" size="icon" aria-label="Supprimer" title="Supprimer" onClick={() => void remove(item)}><Trash2 className="size-4 text-destructive"/></Button>}</div></td></tr>)}
       </tbody></table></div>
       <div className="flex items-center justify-between border-t px-4 py-3 text-sm"><span className="text-muted-foreground">{list.data?.total ? `Page ${page} sur ${pageCount}` : "0 résultat"}</span><div className="flex gap-2"><Button variant="outline" size="icon" aria-label="Page précédente" disabled={page <= 1 || list.isLoading} onClick={() => void setPage(Math.max(1, page - 1))}><ChevronLeft/></Button><Button variant="outline" size="icon" aria-label="Page suivante" disabled={page >= pageCount || list.isLoading} onClick={() => void setPage(page + 1)}><ChevronRight/></Button></div></div>
     </Card>

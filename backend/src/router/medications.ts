@@ -94,14 +94,30 @@ router.put("/medications/:id", ...catalogWrite, validate({ params: medicationIdS
   await persistMedication(data, id, true);
   return res.json({ success: true, id });
 });
+const isForeignKeyViolation = (error: unknown): boolean => {
+  const candidate = error as { code?: unknown; cause?: unknown } | null;
+  return candidate?.code === "23503" || (candidate?.cause ? isForeignKeyViolation(candidate.cause) : false);
+};
 router.delete("/medications/:id", ...write, validate({ params: medicationIdSchema }), async (req, res) => {
-  const [deleted] = await db.delete(medication).where(eq(medication.id, String(req.params.id))).returning({ id: medication.id });
-  if (!deleted) return res.status(404).json({ success: false, message: "Médicament introuvable." });
+  try {
+    const [deleted] = await db.delete(medication).where(eq(medication.id, String(req.params.id))).returning({ id: medication.id });
+    if (!deleted) return res.status(404).json({ success: false, message: "Médicament introuvable." });
+    return res.json({ success: true });
+  } catch (error) {
+    // Une fiche déjà prescrite, déclarée ou documentée est référencée ailleurs : on l'archive au lieu de la supprimer.
+    if (isForeignKeyViolation(error)) return res.status(409).json({ success: false, code: "MEDICATION_IN_USE", message: "Ce médicament est utilisé (ordonnances, prises ou données de sécurité) : il ne peut pas être supprimé. Archivez-le pour qu'il ne soit plus prescrit." });
+    throw error;
+  }
+});
+// Archivée, une fiche n'est plus proposée à la prescription ; les ordonnances existantes la conservent.
+router.patch("/medications/:id/archive", ...catalogWrite, validate({ params: medicationIdSchema }), async (req, res) => {
+  const [updated] = await db.update(medication).set({ status: "ARCHIVED", archivedAt: new Date(), updatedAt: new Date() }).where(and(eq(medication.id, String(req.params.id)), eq(medication.status, "ACTIVE"))).returning({ id: medication.id });
+  if (!updated) return res.status(404).json({ success: false, message: "Médicament introuvable ou déjà archivé." });
   return res.json({ success: true });
 });
-router.patch("/medications/:id/archive", ...catalogWrite, validate({ params: medicationIdSchema }), async (req, res) => {
-  const [updated] = await db.update(medication).set({ status: "ARCHIVED", archivedAt: new Date(), updatedAt: new Date() }).where(eq(medication.id, String(req.params.id))).returning({ id: medication.id });
-  if (!updated) return res.status(404).json({ success: false, message: "Médicament introuvable." });
+router.patch("/medications/:id/restore", ...catalogWrite, validate({ params: medicationIdSchema }), async (req, res) => {
+  const [updated] = await db.update(medication).set({ status: "ACTIVE", archivedAt: null, updatedAt: new Date() }).where(and(eq(medication.id, String(req.params.id)), eq(medication.status, "ARCHIVED"))).returning({ id: medication.id });
+  if (!updated) return res.status(404).json({ success: false, message: "Médicament introuvable ou déjà actif." });
   return res.json({ success: true });
 });
 router.get("/drug-information-sources", ...read, async (_req, res) => {
