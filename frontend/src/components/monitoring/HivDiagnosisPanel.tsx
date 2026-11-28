@@ -7,13 +7,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { RevisionHistoryButton, type CorrectionField } from "@/components/medical-record/EntryCorrection"
+import { errorText, formatDate } from "@/lib/format"
 import {
   HIV_TEST_RESULTS, HIV_TEST_TYPES, HIV_TYPES, TRANSMISSION_MODES, labelOf, useAddHivStage, useAddHivTest, useHivDiagnosis, useRetractHivItem, useSaveHivDiagnosis,
   type DiagnosisInput, type HivDiagnosis, type HivDiagnosisResponse,
 } from "@/hooks/use-hiv-diagnosis"
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Réessayez."
-const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T12:00:00Z`)) : "—"
+const date = (value: string | null | undefined) => formatDate(value?.slice(0, 10))
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const select = "h-9 rounded-lg border bg-background px-2"
 /** Libellés des champs pour l'historique des modifications de la fiche. */

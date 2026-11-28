@@ -9,9 +9,9 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { errorText } from "@/lib/format"
 import { useDeactivatePsychologist, usePsychologists, useResendPsychologistInvitation, useSavePsychologist, type Psychologist, type PsychologistStatus } from "@/hooks/use-psychologists"
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Une erreur est survenue."
 const emptyForm = { name: "", email: "", title: "", department: "", phone: "", status: "active" as PsychologistStatus }
 
 /** Psychologues de l'établissement (P2.3) : même fonctionnement que les stagiaires (compte créé sans mot de passe + invitation). */

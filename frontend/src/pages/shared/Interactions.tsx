@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { errorText } from "@/lib/format"
 import { Skeleton } from "@/components/ui/skeleton"
 
 type Kind = "DRUG" | "PLANT" | "SUPPLEMENT" | "ALCOHOL" | "FOOD"
@@ -27,7 +28,6 @@ const severityStyles: Record<string, string> = {
 }
 const typeLabels: Record<string, string> = { PHARMACOKINETIC: "Pharmacocinétique", PHARMACODYNAMIC: "Pharmacodynamique", ADDITIVE_ADVERSE_EFFECT: "Effets indésirables additifs", ABSORPTION: "Absorption", METABOLISM: "Métabolisme", ELIMINATION: "Élimination", OTHER: "Autre" }
 const statusLabels: Record<string, string> = { PENDING_REVIEW: "À vérifier", VALIDATED: "Validée", REJECTED: "Rejetée" }
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Réessayez."
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1)
 
 /**

@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatDate } from "@/lib/format"
 import {
   findingSeverityLabels, intakeCategoryLabels, intakeCategoryShort, intakeFrequencyLabels, useCreateIntake, useIntakeSuggestions,
   useOtherIntakes, useStopIntake, type IntakeCategory, type IntakeFinding, type IntakeFrequency, type IntakeSuggestion,
 } from "@/hooks/use-other-intakes"
 
-const dateLabel = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value))
+const dateLabel = (value: string) => formatDate(value)
 const findingTone = (finding: IntakeFinding) => finding.requiresJustification
   ? "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
   : finding.severity === "PRECAUTION"

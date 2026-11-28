@@ -9,6 +9,7 @@ import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartToo
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AlertItem } from "@/components/monitoring/AlertItem"
+import { formatDate } from "@/lib/format"
 import {
   percent, reasonLabels, severityStyles, sideEffectSeverityLabels, usePatientAdherence, usePatientAlerts, usePatientSideEffects, useReviewSideEffect, type SideEffectReport,
 } from "@/hooks/use-monitoring"
@@ -21,7 +22,7 @@ const chartConfig = {
 } satisfies ChartConfig
 
 const shortDate = (date: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))
-const dateLabel = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value))
+const dateLabel = (value: string) => formatDate(value)
 
 /** Onglet « Observance » du dossier : chiffres, courbe par jour, motifs, effets indésirables déclarés et alertes. */
 export function AdherencePanel({ patientId, readOnly }: { patientId: string; readOnly: boolean }) {

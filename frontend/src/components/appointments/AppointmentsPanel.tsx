@@ -12,9 +12,9 @@ import {
   APPOINTMENT_STATUS, APPOINTMENT_TYPES, appointmentTypeLabel, useCreateAppointment, usePatientAppointments, useSetAppointmentStatus, useUpdateAppointment,
   type Appointment, type AppointmentType,
 } from "@/hooks/use-appointments"
+import { errorText } from "@/lib/format"
 import { useNow } from "@/hooks/use-now"
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Réessayez."
 const pad = (value: number) => String(value).padStart(2, "0")
 const toLocalInput = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 const dateTime = (value: string) => new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value))

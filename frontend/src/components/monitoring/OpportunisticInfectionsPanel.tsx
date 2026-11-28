@@ -8,13 +8,13 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { RevisionHistoryButton, type CorrectionField } from "@/components/medical-record/EntryCorrection"
 import { labelOf } from "@/hooks/use-hiv-diagnosis"
+import { errorText, formatDate } from "@/lib/format"
 import {
   OI_CERTAINTIES, OI_CONDITIONS, OI_CONDITION_OPTIONS, OI_STATUSES, infectionName, useCreateInfection, useInfections, useRetractInfection, useUpdateInfection,
   type Infection, type InfectionInput,
 } from "@/hooks/use-opportunistic-infections"
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Réessayez."
-const date = (value: string | null | undefined) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T12:00:00Z`)) : "—"
+const date = (value: string | null | undefined) => formatDate(value?.slice(0, 10))
 const todayIso = () => new Date().toISOString().slice(0, 10)
 const select = "h-9 rounded-lg border bg-background px-2"
 const evokedStage = (condition: string) => OI_CONDITIONS.find(([id]) => id === condition)?.[2] ?? null

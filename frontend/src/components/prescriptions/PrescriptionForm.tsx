@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SafetyFindings } from "./SafetyFindings"
+import { formatDate } from "@/lib/format"
 import {
   checkPrescriptionSafety, lineChangeReasonLabels, useMedicationSearch, usePatientTreatmentLines, useSavePrescription, useValidatePrescription,
   type LineChangeReason, type MedicationOption, type Prescription, type PrescriptionPayload, type SafetyReport, type Schedule,
@@ -50,7 +51,7 @@ const toSchedule = (line: LineState): Schedule => {
 }
 
 const isArv = (medication: MedicationOption | null) => Boolean(medication?.classCodes?.includes("ARV"))
-const shortDate = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value))
+const shortDate = (value: string) => formatDate(value)
 
 const medicationLabel = (medication: MedicationOption) => [medication.brandName, medication.dosage, medication.form].filter(Boolean).join(" · ")
 

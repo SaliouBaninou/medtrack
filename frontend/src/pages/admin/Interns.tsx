@@ -9,10 +9,10 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { errorText } from "@/lib/format"
 import { useCreateIntern, useDeactivateIntern, useInterns, useResendInternInvitation, useUpdateIntern, type Intern, type InternStatus } from "@/hooks/use-interns"
 
 const statusLabels: Record<InternStatus, string> = { active: "Actif", inactive: "Stage terminé", suspended: "Suspendu" }
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Une erreur est survenue."
 
 export default function Interns() {
   const [page, setPage] = React.useState(1)

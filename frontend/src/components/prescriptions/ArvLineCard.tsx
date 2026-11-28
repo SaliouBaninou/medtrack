@@ -2,9 +2,10 @@ import { ArrowRight, Waypoints } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatDate } from "@/lib/format"
 import { lineBadgeClass, lineChangeReasonLabels, usePatientTreatmentLines } from "@/hooks/use-prescriptions"
 
-const dateLabel = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value))
+const dateLabel = (value: string) => formatDate(value)
 
 /** Traitement ARV du patient (F07, F22) : ligne en vigueur, schéma actuel et historique des lignes avec leurs causes. */
 export function ArvLineCard({ patientId, compact }: { patientId: string; compact?: boolean }) {

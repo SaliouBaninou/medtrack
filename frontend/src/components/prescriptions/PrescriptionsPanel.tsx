@@ -10,11 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PrescriptionForm } from "./PrescriptionForm"
 import { ArvLineCard } from "./ArvLineCard"
 import { lineBadgeClass, scheduleLabel, statusLabels, usePatientPrescriptions, useRenewPrescription, useSetPrescriptionStatus, type Prescription } from "@/hooks/use-prescriptions"
+import { formatDate, formatDateTime } from "@/lib/format"
 import { api } from "@/lib/api"
 
-const dateLabel = (value?: string | null) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)) : "—"
+const dateLabel = (value?: string | null) => formatDate(value)
 const statusVariant = (status: Prescription["status"]) => status === "ACTIVE" ? "secondary" : "outline"
-const dateTimeLabel = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+const dateTimeLabel = (value: string) => formatDateTime(value)
 /** Un brouillon abandonné n'a jamais été validé : il reste visible pour l'équipe, sans numéro. */
 const displayStatus = (prescription: Prescription) => prescription.status === "CANCELLED" && !prescription.validatedAt ? "Brouillon abandonné" : statusLabels[prescription.status]
 const canRenew = (prescription: Prescription) => Boolean(prescription.validatedAt) && ["ACTIVE", "PAUSED", "COMPLETED"].includes(prescription.status)

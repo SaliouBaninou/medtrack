@@ -7,10 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { patientName, usePatients } from "@/hooks/use-patients"
+import { errorText, formatDate } from "@/lib/format"
 import { lookupInternByEmail, useAssignPatientsToIntern, useInternAssignments, useMyInterns, useUnassignPatientsFromIntern, type AvailableIntern } from "@/hooks/use-interns"
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Réessayez."
-const dateLabel = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value))
+const dateLabel = (value: string) => formatDate(value)
 const toggle = (set: Set<string>, id: string) => { const next = new Set(set); if (next.has(id)) next.delete(id); else next.add(id); return next }
 
 /** Médecin : choisir un stagiaire, puis lui confier ou retirer plusieurs patients à la fois (F05). */

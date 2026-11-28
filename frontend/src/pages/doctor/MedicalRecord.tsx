@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
+import { formatDate } from "@/lib/format"
 import { Skeleton } from "@/components/ui/skeleton"
 
 type PatientIdentity = { id: string; code: string; fileNumber: string | null; careStatus: string; dateOfBirth: string; phone: string; residence: string; gender: string; etablissementId: string | null; user: { name: string; email: string; image: string | null } }
@@ -92,7 +93,7 @@ const VITAL_FIELDS: CorrectionField[] = [
 ]
 /** Libellé français d'une valeur codée, d'après les options du formulaire de correction (le code reste affiché s'il est inconnu). */
 const optionLabel = (fields: CorrectionField[], name: string, value: string | null | undefined) => value ? fields.find((field) => field.name === name)?.options?.find(([id]) => id === value)?.[1] ?? value : ""
-const dateLabel = (value?: string | null) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)) : "Non renseignée"
+const dateLabel = (value?: string | null) => formatDate(value, "Non renseignée")
 
 export default function MedicalRecord() {
   const { patientId = "" } = useParams()

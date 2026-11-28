@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { formatDate } from "@/lib/format"
 import { statusLabels, useDoctorPrescriptions, type PrescriptionStatus } from "@/hooks/use-prescriptions"
 
 const filters: (PrescriptionStatus | "ALL")[] = ["ALL", "DRAFT", "ACTIVE", "PAUSED", "COMPLETED", "CANCELLED"]
-const dateLabel = (value?: string | null) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(value)) : "—"
+const dateLabel = (value?: string | null) => formatDate(value)
 
 /** Ordonnances du médecin connecté, tous patients confondus. La création se fait depuis le dossier du patient. */
 export default function Treatments() {

@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { errorText } from "@/lib/format"
 import { useAvailablePsychologists, useCreatePsychNote, usePatientPsychologist, usePsychNotes, useSetPatientPsychologist } from "@/hooks/use-psychologists"
 
-const errorText = (error: unknown) => error instanceof Error ? error.message : "Réessayez."
 const PSYCH_NOTE_TYPES: [string, string][] = [["SESSION", "Séance"], ["EVALUATION", "Évaluation"], ["FOLLOW_UP", "Suivi"], ["CRISIS", "Situation de crise"], ["OTHER", "Autre"]]
 const RISK_LEVELS: [string, string][] = [["NONE", "Aucun"], ["LOW", "Faible"], ["MODERATE", "Modéré"], ["HIGH", "Élevé"]]
 const label = (options: [string, string][], value: string | null) => options.find(([id]) => id === value)?.[1] ?? value ?? "—"
