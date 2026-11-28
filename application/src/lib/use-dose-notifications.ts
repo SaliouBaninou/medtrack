@@ -5,9 +5,10 @@ import * as Notifications from "expo-notifications";
 import * as Network from "expo-network";
 import { ACTION_NOT_TAKEN, ACTION_SNOOZE, ACTION_TAKEN, cancelAllDoseAlarms, isAlarmData, rescheduleDoseAlarms, scheduleSnooze, setupDoseAlarms, type AlarmData } from "./dose-alarms";
 import { updateDoseBadge } from "./dose-badge";
-import { clearOfflineData, setOfflineOwner } from "./offline-store";
+import { cachedGet, clearOfflineData, setOfflineOwner } from "./offline-store";
 import { fetchPlanning, getMyPatientId, resetPatientCache, sendResponses, syncDeviceTimeZone } from "./doses";
-import { warmOfflineCache } from "./offline-resources";
+import { resourcePaths, warmOfflineCache } from "./offline-resources";
+import { cancelAppointmentReminders, rescheduleAppointmentReminders, type Appointment } from "./appointments";
 
 /** Recharge le planning et reprogramme les alarmes. Silencieux en cas d'échec : les alarmes déjà programmées restent. */
 export const refreshDoseAlarms = async () => {
@@ -17,6 +18,11 @@ export const refreshDoseAlarms = async () => {
     await rescheduleDoseAlarms(planning.doses);
     // En ligne : copie locale de tout ce que le patient peut consulter, pour l'usage hors connexion.
     if (planning.source !== "cache") void getMyPatientId().then(warmOfflineCache).catch(() => undefined);
+    // Rappels de rendez-vous : reprogrammés depuis la dernière liste connue (copie locale hors connexion).
+    void getMyPatientId()
+      .then((patientId) => cachedGet<{ appointments: Appointment[] }>(resourcePaths.appointments(patientId)))
+      .then((result) => rescheduleAppointmentReminders(result.data.appointments))
+      .catch(() => undefined);
     return planning;
   } catch {
     return null;
@@ -73,6 +79,7 @@ export function useDoseNotifications(patientUserId: string | null, sessionPendin
       const previous = previousOwner.current;
       if (previous) {
         void cancelAllDoseAlarms();
+        void cancelAppointmentReminders();
         resetPatientCache();
         updateDoseBadge([]);
         void setOfflineOwner(null).then(() => clearOfflineData(previous));

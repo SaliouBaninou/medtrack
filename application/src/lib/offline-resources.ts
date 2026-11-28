@@ -11,6 +11,7 @@ export const resourcePaths = {
   sideEffects: (patientId: string) => `patients/${patientId}/side-effects`,
   otherIntakes: (patientId: string) => `patients/${patientId}/other-intakes`,
   hivLabs: (patientId: string) => `patients/${patientId}/hiv-labs`,
+  appointments: (patientId: string) => `patients/${patientId}/appointments`,
   consents: () => "patients/me/consents",
 } as const;
 
@@ -25,5 +26,6 @@ export const warmOfflineCache = (patientId: string) => Promise.allSettled([
   cachedGet(resourcePaths.sideEffects(patientId)),
   cachedGet(resourcePaths.otherIntakes(patientId)),
   cachedGet(resourcePaths.hivLabs(patientId)),
+  cachedGet(resourcePaths.appointments(patientId)),
   cachedGet(resourcePaths.consents()),
 ]);

@@ -7,6 +7,7 @@ import { colors } from "../components/ui/theme";
 import { isUnreachable } from "../lib/api";
 import { authClient } from "../lib/auth-client";
 import { cancelAllDoseAlarms } from "../lib/dose-alarms";
+import { cancelAppointmentReminders } from "../lib/appointments";
 import { resetPatientCache } from "../lib/doses";
 import { clearOfflineData, getPendingResponses, setOfflineOwner } from "../lib/offline-store";
 import { DELETION_CONFIRMATION, deleteMyAccount } from "../lib/privacy";
@@ -31,6 +32,7 @@ export default function DeleteAccountScreen() {
       // Le serveur a fermé les sessions : on nettoie le téléphone sans attendre la déconnexion locale.
       const userId = session?.user.id;
       await cancelAllDoseAlarms().catch(() => undefined);
+      await cancelAppointmentReminders().catch(() => undefined);
       resetPatientCache();
       await setOfflineOwner(null).catch(() => undefined);
       if (userId) await clearOfflineData(userId).catch(() => undefined);

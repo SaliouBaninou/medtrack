@@ -7,6 +7,7 @@ import { cachedGet } from "../../../lib/offline-store";
 import { resourcePaths } from "../../../lib/offline-resources";
 import { CachedNotice } from "../../../components/cached-notice";
 import { HivLabsCard } from "../../../components/hiv-labs-card";
+import { AppointmentsCard } from "../../../components/appointments-card";
 import { Columns } from "../../../components/ui/responsive";
 import { Card, ErrorState, IconTile, ListGroup, ListRow, LoadingState, Notice, Screen, SectionHeader, type IconName } from "../../../components/ui/primitives";
 import type { Tone } from "../../../components/ui/theme";
@@ -66,6 +67,8 @@ export default function MedicalRecordScreen() {
               </Card>
 
               <HivLabsCard />
+
+              <AppointmentsCard />
 
               <SectionHeader title="Identité" />
               <ListGroup>

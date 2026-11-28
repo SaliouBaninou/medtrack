@@ -8,6 +8,7 @@ import { treatmentLines, useHomeInsights } from "../../../lib/home-insights";
 import { DoctorNotesSection, OtherIntakesCard, TreatmentsSection, WeekCard } from "../../../components/home-insights";
 import { dayLabel, relativeTime, todayIn, useNow, usePlanning } from "../../../lib/use-planning";
 import { DoctorInvitationCard } from "../../../components/doctor-invitation-card";
+import { AppointmentsCard } from "../../../components/appointments-card";
 import { SyncBanner } from "../../../components/sync-banner";
 import { haptic } from "../../../components/ui/haptics";
 import { Button, Card, Icon, IconTile, Notice, Screen, SectionHeader, cardShadow } from "../../../components/ui/primitives";
@@ -120,6 +121,7 @@ export default function HomeScreen() {
           </View>
         </>}
 
+        {planning ? <AppointmentsCard compact /> : null}
         {planning ? <TreatmentsSection lines={treatmentLines(doses, insights.prescriptions, today)} today={today} /> : null}
         {planning ? <OtherIntakesCard intakes={insights.otherIntakes} /> : null}
         {planning ? <DoctorNotesSection notes={insights.notes} today={today} /> : null}
