@@ -15,6 +15,8 @@ import { dailySeries, failureStreak, sideEffectAlertSeverity, summarize } from "
 import { loadDoseFacts } from "../services/alerts.js";
 import { addDays, DEFAULT_TIME_ZONE, isValidTimeZone, localDateOf } from "../services/dose-schedule.js";
 import { loadDoctorProfile, loadPatientAccess } from "../services/patient-access.js";
+import { appointmentCountsForPatients } from "../services/appointments.js";
+import { appointment } from "../db/schema.js";
 import type { AlertActionInput, SideEffectInput } from "../zod-schema/monitoring.js";
 
 type Locals = Partial<AuthenticatedLocals> & { validatedQuery?: Record<string, unknown> };
@@ -51,8 +53,18 @@ export const getPatientAdherence = async (req: Request<{ patientId: string }>, r
       .where(and(eq(doseEvent.patientId, access.patientId), eq(doseEvent.resultingStatus, "NOT_TAKEN"), gte(doseEvent.receivedAt, new Date(now.getTime() - days * DAY))))
       .groupBy(doseEventReason.code).orderBy(desc(sql`count(*)`));
 
+    // Assiduité aux rendez-vous sur la même période : un critère d'observance distinct des prises (jamais déduit de la biologie).
+    const [attendance] = await db.select({
+      completed: sql<number>`count(*) FILTER (WHERE ${appointment.status} = 'COMPLETED')::int`,
+      missed: sql<number>`count(*) FILTER (WHERE ${appointment.status} = 'MISSED')::int`,
+    }).from(appointment).where(and(eq(appointment.patientId, access.patientId), gte(appointment.scheduledAt, new Date(now.getTime() - days * DAY)), access.etablissementFilter ? eq(appointment.etablissementId, access.etablissementFilter) : undefined));
+    const [nextAppointment] = await db.select({ scheduledAt: appointment.scheduledAt, type: appointment.type }).from(appointment)
+      .where(and(eq(appointment.patientId, access.patientId), eq(appointment.status, "SCHEDULED"), gte(appointment.scheduledAt, now), access.etablissementFilter ? eq(appointment.etablissementId, access.etablissementFilter) : undefined))
+      .orderBy(appointment.scheduledAt).limit(1);
+
     return res.status(200).json({
       success: true, days, timeZone,
+      appointments: { completed: attendance?.completed ?? 0, missed: attendance?.missed ?? 0, next: nextAppointment ?? null },
       week: summarize(week),
       period: summarize(inPeriod),
       streak: failureStreak(facts),
@@ -255,7 +267,7 @@ export const getDoctorDashboard = async (_req: Request, res: Response<unknown, L
       .where(and(eq(patient.doctorId, profile.id), eq(patient.etablissementId, profile.etablissementId), isNull(patient.anonymizedAt)));
     const ids = patients.map((item) => item.id);
     if (!ids.length) {
-      return res.status(200).json({ success: true, kpis: { patients: 0, treated: 0, activeAlerts: 0, highAlerts: 0, newSideEffects: 0, adherence7: null }, lines: lineStatistics([]), virology: virologyStatistics([]), patients: [], alerts: [], sideEffects: [] });
+      return res.status(200).json({ success: true, kpis: { patients: 0, treated: 0, activeAlerts: 0, highAlerts: 0, newSideEffects: 0, adherence7: null, appointments: { upcoming7: 0, toClose: 0, missed30: 0 } }, lines: lineStatistics([]), virology: virologyStatistics([]), patients: [], alerts: [], sideEffects: [] });
     }
 
     const done = sql`${scheduledDose.status} IN ('TAKEN', 'TAKEN_LATE')`;
@@ -284,7 +296,7 @@ export const getDoctorDashboard = async (_req: Request, res: Response<unknown, L
       db.select({ patientId: treatmentLineChange.patientId, fromLine: treatmentLineChange.fromLine, toLine: treatmentLineChange.toLine, reason: treatmentLineChange.reason, createdAt: treatmentLineChange.createdAt })
         .from(treatmentLineChange).where(and(inArray(treatmentLineChange.patientId, ids), eq(treatmentLineChange.etablissementId, profile.etablissementId))),
     ]);
-    const virology = await virologyByPatient(ids);
+    const [virology, appointmentCounts] = await Promise.all([virologyByPatient(ids), appointmentCountsForPatients(ids)]);
     const lineOf = new Map<string, { line: number; at: Date }>();
     for (const row of lineHistory) {
       const known = lineOf.get(row.patientId);
@@ -326,6 +338,7 @@ export const getDoctorDashboard = async (_req: Request, res: Response<unknown, L
         highAlerts: activeAlerts.filter((item) => item.severity === "HIGH").length,
         newSideEffects: sideEffects.length,
         adherence7: measured.length ? measured.reduce((sum, item) => sum + item.adherence7!, 0) / measured.length : null,
+        appointments: appointmentCounts,
       },
       lines: lineStatistics(lineHistory),
       virology: virologyStatistics([...virology.values()]),
