@@ -78,7 +78,7 @@ export default function Patients() {
   }
   const date = (value?: string | null) => value && !Number.isNaN(new Date(value).getTime()) ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value)) : "—"
   const createdDate = (patient: Patient) => date(patient.createdAt ?? patient.created_at)
-  const detailFields = (patient: Patient) => [["Nom", patientName(patient)], ["E-mail", patient.user?.email ?? "—"], ["Téléphone", patient.phone], ["Date de naissance", date(patient.dateOfBirth)], ["Lieu de naissance", patient.placeOfBirth], ["Résidence", patient.residence], ["Genre", patient.gender], ["Situation familiale", patient.situation], ["Profession", patient.profession], ["Inscrit le", createdDate(patient)]]
+  const detailFields = (patient: Patient) => [["Nom", patientName(patient)], ["Code MedTrack", patient.code ?? "—"], ["N° de dossier", patient.fileNumber ?? "—"], ["E-mail", patient.user?.email ?? "—"], ["Téléphone", patient.phone], ["Date de naissance", date(patient.dateOfBirth)], ["Lieu de naissance", patient.placeOfBirth], ["Résidence", patient.residence], ["Genre", patient.gender], ["Situation familiale", patient.situation], ["Profession", patient.profession], ["Inscrit le", createdDate(patient)]]
 
   return <div className="w-full space-y-6 px-4 py-6 md:px-8 lg:px-10 animate-in fade-in duration-300">
     <div className="sticky top-0 z-20 -mx-4 space-y-4 border-b border-border/40 bg-background/95 px-4 pb-5 pt-2 shadow-xs backdrop-blur-md md:-mx-8 md:px-8 lg:-mx-10 lg:px-10">

@@ -24,6 +24,14 @@ export interface Patient extends PatientInput {
   banReason?: string | null
   /** Accès à l'application mobile : actif, invitation envoyée, ou aucun e-mail. */
   appAccess?: "ACTIVE" | "INVITED" | "NO_EMAIL"
+  /** Code MedTrack, unique et définitif. */
+  code?: string
+  /** Numéro de dossier de l'établissement (facultatif). */
+  fileNumber?: string | null
+  careStatus?: "ACTIVE" | "TRANSFERRED_OUT" | "LOST_TO_FOLLOW_UP" | "STOPPED" | "DECEASED"
+  careStatusSince?: string | null
+  /** Suggestion « perdu de vue » (jamais appliquée automatiquement). */
+  ltfuSuggestion?: { missedAt: string; days: number } | null
 }
 
 export interface PatientsResponse {

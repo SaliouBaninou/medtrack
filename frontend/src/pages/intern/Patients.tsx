@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { CareStatusBadge } from "@/components/medical-record/CareStatusCard"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
 /** Textes propres à chaque espace en lecture seule : le filtrage des patients est fait par l'API selon le rôle. */
@@ -44,7 +45,7 @@ export default function InternPatients({ space = "intern" }: { space?: keyof typ
               : patients.length === 0
                 ? <TableRow><TableCell colSpan={4} className="h-36 text-center"><UsersRound className="mx-auto mb-2 size-8 text-muted-foreground/50" /><p className="font-medium">{text.empty}</p><p className="mt-1 text-sm text-muted-foreground">{text.emptyHint}</p></TableCell></TableRow>
                 : patients.map((item) => <TableRow key={item.id}>
-                  <TableCell className="pl-5"><p className="font-semibold">{patientName(item)}</p><p className="text-xs text-muted-foreground">{item.user?.email}</p></TableCell>
+                  <TableCell className="pl-5"><p className="font-semibold">{patientName(item)}</p><p className="text-xs text-muted-foreground"><span className="font-mono">{item.code}</span>{item.fileNumber ? ` · ${item.fileNumber}` : ""}</p>{item.careStatus && item.careStatus !== "ACTIVE" && <div className="mt-1"><CareStatusBadge status={item.careStatus} /></div>}</TableCell>
                   <TableCell className="text-sm">{item.phone}</TableCell>
                   <TableCell className="text-sm">{item.residence}</TableCell>
                   <TableCell className="pr-6 text-right"><Button variant="outline" size="sm" render={<Link to={`${text.basePath}/patients/${item.id}/dossier`} />}><FolderOpen className="mr-1.5 size-4" />Ouvrir</Button></TableCell>

@@ -10,11 +10,12 @@ export function useCreatePatientInvitation() {
   })
 }
 
-export function usePatients(page: number, limit: number, search: string) {
+export function usePatients(page: number, limit: number, search: string, careStatus = "") {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) })
   if (search) params.set("search", search)
+  if (careStatus) params.set("careStatus", careStatus)
   return useQuery({
-    queryKey: [...patientsKey, page, limit, search],
+    queryKey: [...patientsKey, page, limit, search, careStatus],
     queryFn: () => api.get<PatientsResponse>(`/patients?${params.toString()}`),
   })
 }
