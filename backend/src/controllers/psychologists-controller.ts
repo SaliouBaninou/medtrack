@@ -14,7 +14,7 @@ import type { CreatePsychNoteInput, CreatePsychologistInput, PsychologistFilterI
  * Psychologues (P2.3).
  * - L'administrateur d'établissement crée les comptes (invitation par e-mail), les modifie et les désactive.
  * - Le médecin traitant relie un patient à un psychologue actif de son établissement.
- * - Le suivi psychologique n'est lisible et modifiable que par le médecin traitant et le psychologue relié.
+ * - Le suivi psychologique est rédigé par le psychologue relié seul ; le médecin traitant le lit sans pouvoir écrire.
  */
 
 type Locals = Partial<AuthenticatedLocals>;
@@ -215,13 +215,13 @@ export const setPatientPsychologist = async (req: Request<{ patientId: string },
   }
 };
 
-/* ---------- Suivi psychologique (médecin traitant + psychologue relié) ---------- */
+/* ---------- Suivi psychologique : écrit par le psychologue relié, lu aussi par le médecin traitant ---------- */
 
-const PSYCH_ACCESS = ["doctor", "psychologist"] as const;
+const PSYCH_READ_ACCESS = ["doctor", "psychologist"] as const;
 
 export const listPsychNotes = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, PSYCH_ACCESS);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, PSYCH_READ_ACCESS);
     if (!access.allowed || access.as === "patient" || access.as === "intern") return res.status(404).json(patientNotFound);
     void auditPatientRead(access, res.locals.user, "PSYCHOLOGICAL_NOTES");
     const rows = await db.select({ note: psychologicalNote, authorName: user.name }).from(psychologicalNote)
@@ -237,12 +237,13 @@ export const listPsychNotes = async (req: Request<{ patientId: string }>, res: R
 
 export const createPsychNote = async (req: Request<{ patientId: string }, {}, CreatePsychNoteInput>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, PSYCH_ACCESS);
-    if (!access.allowed || access.as === "patient" || access.as === "intern") return res.status(404).json(patientNotFound);
+    // Seul le psychologue relié rédige : le médecin traitant consulte le suivi mais ne peut pas y écrire.
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["psychologist"]);
+    if (!access.allowed || access.as !== "psychologist") return res.status(404).json(patientNotFound);
     const body = req.body;
     const [note] = await db.insert(psychologicalNote).values({
       patientId: access.patientId, etablissementId: access.etablissementId, authorUserId: res.locals.user!.id,
-      authorRole: access.as === "doctor" ? "DOCTOR" : "PSYCHOLOGIST", sessionAt: new Date(body.sessionAt), type: body.type,
+      authorRole: "PSYCHOLOGIST", sessionAt: new Date(body.sessionAt), type: body.type,
       content: body.content, plan: body.plan || null, riskLevel: body.riskLevel ?? null, nextSessionOn: body.nextSessionOn ?? null,
     }).returning();
     await recordAudit({ actorUserId: res.locals.user!.id, actorRole: res.locals.user!.role ?? null, patientId: access.patientId, etablissementId: access.etablissementId, action: "CREATE", entityType: "PSYCHOLOGICAL_NOTE", entityId: note?.id ?? null });

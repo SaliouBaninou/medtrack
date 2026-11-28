@@ -23,8 +23,8 @@ router.delete("/psychologists/:id", requireAuthentication, requireRole("admin"),
 router.get("/patients/:patientId/psychologist", requireAuthentication, requireRole("patient", "medecin", "psychologue"), validate({ params: patientPsychologistParams }), getPatientPsychologist);
 router.put("/patients/:patientId/psychologist", requireAuthentication, requireRole("medecin"), validate({ params: patientPsychologistParams, body: patientPsychologistBody }), setPatientPsychologist);
 
-// Suivi psychologique : médecin traitant et psychologue relié uniquement (jamais le patient, le stagiaire ni l'administrateur).
+// Suivi psychologique : rédigé par le psychologue relié, lu aussi par le médecin traitant (jamais le patient, le stagiaire ni l'administrateur).
 router.get("/patients/:patientId/psych-notes", requireAuthentication, requireRole("medecin", "psychologue"), validate({ params: patientPsychologistParams }), listPsychNotes);
-router.post("/patients/:patientId/psych-notes", requireAuthentication, requireRole("medecin", "psychologue"), validate({ params: patientPsychologistParams, body: createPsychNoteSchema }), createPsychNote);
+router.post("/patients/:patientId/psych-notes", requireAuthentication, requireRole("psychologue"), validate({ params: patientPsychologistParams, body: createPsychNoteSchema }), createPsychNote);
 
 export default router;
