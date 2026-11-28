@@ -14,6 +14,7 @@ import otherIntakeRouter from "./other-intakes.js";
 import statisticsRouter from "./statistics.js";
 import psychologistRouter from "./psychologists.js";
 import appointmentRouter from "./appointments.js";
+import hivDiagnosisRouter from "./hiv-diagnosis.js";
 
 const router = Router();
 
@@ -53,5 +54,6 @@ router.use(otherIntakeRouter);
 router.use(statisticsRouter);
 router.use(psychologistRouter);
 router.use(appointmentRouter);
+router.use(hivDiagnosisRouter);
 
 export default router;
