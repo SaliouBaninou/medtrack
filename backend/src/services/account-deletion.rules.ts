@@ -25,6 +25,8 @@ export const anonymizedPatientValues = (profile: Pick<PatientIdentity, "dateOfBi
   situation: REDACTED,
   profession: REDACTED,
   gender: profile.gender,
+  // Le numéro de dossier papier permettrait de réidentifier le patient ; le code MedTrack, pseudonyme, est conservé.
+  fileNumber: null,
   anonymizedAt: now,
   updated_at: now,
 });

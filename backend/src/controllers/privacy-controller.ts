@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { aliasedTable, and, asc, count, desc, eq, ilike, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
-  hivClinicalStage, hivDiagnosis, hivDiagnosticTest, opportunisticInfection, account as account_, alert, alertEvent, auditLog, consultation, doseEvent, doseEventReason, hospitalAdmin, medicalHistory, medicalRecord, medication, patient, patientAllergy,
+  hivClinicalStage, hivDiagnosis, hivDiagnosticTest, opportunisticInfection, patientCareStatusEvent, account as account_, alert, alertEvent, auditLog, consultation, doseEvent, doseEventReason, hospitalAdmin, medicalHistory, medicalRecord, medication, patient, patientAllergy,
   patientAssignment, patientConsent, patientDiagnosis, prescription, prescriptionItem, scheduledDose, session, sideEffectReport, patientOtherIntake, hivLabResult, user, verification, vitalSign,
 } from "../db/schema.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
@@ -122,12 +122,14 @@ export const exportMyData = async (_req: Request, res: Response<unknown, Locals>
         .from(hivLabResult).where(eq(hivLabResult.patientId, id)).orderBy(desc(hivLabResult.sampledOn)),
     ]);
     // Diagnostic VIH (P2.5) : fiche(s), tests et stades OMS non retirés ; infections opportunistes (P2.6) non retirées.
-    const [hivDiagnoses, hivTests, hivStages, infections] = await Promise.all([
+    const [hivDiagnoses, hivTests, hivStages, infections, careStatusHistory] = await Promise.all([
       db.select({ status: hivDiagnosis.status, hivType: hivDiagnosis.hivType, diagnosedOn: hivDiagnosis.diagnosedOn, confirmedOn: hivDiagnosis.confirmedOn, careEntryOn: hivDiagnosis.careEntryOn, transmissionMode: hivDiagnosis.transmissionMode }).from(hivDiagnosis).where(eq(hivDiagnosis.patientId, id)),
       db.select({ testType: hivDiagnosticTest.testType, testName: hivDiagnosticTest.testName, result: hivDiagnosticTest.result, performedOn: hivDiagnosticTest.performedOn, laboratory: hivDiagnosticTest.laboratory }).from(hivDiagnosticTest).where(and(eq(hivDiagnosticTest.patientId, id), isNull(hivDiagnosticTest.retractedAt))).orderBy(asc(hivDiagnosticTest.performedOn)),
       db.select({ stage: hivClinicalStage.stage, assessedOn: hivClinicalStage.assessedOn }).from(hivClinicalStage).where(and(eq(hivClinicalStage.patientId, id), isNull(hivClinicalStage.retractedAt))).orderBy(asc(hivClinicalStage.assessedOn)),
       db.select({ condition: opportunisticInfection.condition, otherName: opportunisticInfection.otherName, certainty: opportunisticInfection.certainty, status: opportunisticInfection.status, site: opportunisticInfection.site, onsetOn: opportunisticInfection.onsetOn, diagnosedOn: opportunisticInfection.diagnosedOn, endedOn: opportunisticInfection.endedOn, treatment: opportunisticInfection.treatment, treatmentStartedOn: opportunisticInfection.treatmentStartedOn, treatmentEndedOn: opportunisticInfection.treatmentEndedOn })
         .from(opportunisticInfection).where(and(eq(opportunisticInfection.patientId, id), isNull(opportunisticInfection.retractedAt))).orderBy(asc(opportunisticInfection.diagnosedOn)),
+      db.select({ previousStatus: patientCareStatusEvent.previousStatus, status: patientCareStatusEvent.status, effectiveOn: patientCareStatusEvent.effectiveOn, reason: patientCareStatusEvent.reason, details: patientCareStatusEvent.details, correction: patientCareStatusEvent.correction, recordedAt: patientCareStatusEvent.createdAt })
+        .from(patientCareStatusEvent).where(eq(patientCareStatusEvent.patientId, id)).orderBy(asc(patientCareStatusEvent.createdAt)),
     ]);
     const reasons = events.length
       ? await db.select({ eventId: doseEventReason.doseEventId, code: doseEventReason.code, detail: doseEventReason.detail }).from(doseEventReason).where(inArray(doseEventReason.doseEventId, events.map((event) => event.id)))
@@ -150,6 +152,7 @@ export const exportMyData = async (_req: Request, res: Response<unknown, Locals>
       medicalRecord: { record: record[0] ?? null, histories, allergies, consultations, diagnoses, vitalSigns: vitals },
       hivDiagnosis: { diagnoses: hivDiagnoses, tests: hivTests, clinicalStages: hivStages },
       opportunisticInfections: infections,
+      careStatusHistory,
       prescriptions,
       doses: doses.map(({ id: doseId, ...dose }) => ({ ...dose, events: eventsByDose.get(doseId) ?? [] })),
       sideEffects,

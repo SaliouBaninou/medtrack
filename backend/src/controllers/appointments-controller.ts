@@ -6,6 +6,7 @@ import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { auditPatientRead, recordAudit } from "../services/audit.js";
 import { canManageAppointment, decideTransition, evaluateAppointmentAlertSafely, needsClosing, type AppointmentStatus } from "../services/appointments.js";
 import { loadDoctorProfile, loadPatientAccess, loadPsychologistProfile } from "../services/patient-access.js";
+import { leavesCare } from "../services/care-status.rules.js";
 import type { AgendaQuery, CreateAppointmentInput, UpdateAppointmentInput } from "../zod-schema/appointments.js";
 
 type Locals = Partial<AuthenticatedLocals>;
@@ -51,8 +52,9 @@ export const createAppointment = async (req: Request<{ patientId: string }, {}, 
     if (!access.allowed || (access.as !== "doctor" && access.as !== "psychologist")) return res.status(404).json(notFound);
     const body = req.body;
     if (access.as === "psychologist" && body.type !== "PSYCHOLOGICAL") return res.status(403).json({ success: false, message: "Un psychologue planifie uniquement des séances psychologiques." });
-    const [target] = await db.select({ anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, access.patientId)).limit(1);
+    const [target] = await db.select({ anonymizedAt: patient.anonymizedAt, careStatus: patient.careStatus }).from(patient).where(eq(patient.id, access.patientId)).limit(1);
     if (target?.anonymizedAt) return res.status(409).json({ success: false, message: "Ce patient a supprimé son compte." });
+    if (target && leavesCare(target.careStatus)) return res.status(409).json({ success: false, code: "PATIENT_NOT_IN_CARE", message: "Ce patient n'est plus suivi (transfert, arrêt ou décès) : remettez-le en suivi actif avant de planifier un rendez-vous." });
     const scheduledAt = new Date(body.scheduledAt);
     if (scheduledAt.getTime() < Date.now() - PAST_TOLERANCE_MS) return res.status(400).json({ success: false, message: "Un rendez-vous ne peut pas être planifié dans le passé." });
     const actor = res.locals.user!.id;

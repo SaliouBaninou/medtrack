@@ -5,6 +5,7 @@ import { db } from "../db/index.js";
 import { patient, prescription, prescriptionItem, scheduledDose } from "../db/schema.js";
 import type { Schedule } from "../zod-schema/prescriptions.js";
 import { DEFAULT_TIME_ZONE, dosesToCancel, isValidTimeZone, localDateOf, planDoses } from "./dose-schedule.js";
+import { keepsTreatment } from "./care-status.rules.js";
 
 /**
  * Prises prévues en base (F08 v1.1). Toutes les opérations sont réentrantes : les rejouer, ou les lancer en même temps
@@ -22,18 +23,19 @@ export type DoseSyncResult = { prescriptionId: string; upserted: number; cancell
 /**
  * Aligne les prises futures d'une ordonnance sur son état actuel : statut, dates, lignes en vigueur, fuseau du patient.
  * - ordonnance active : crée les prises manquantes de la fenêtre, réactive celles annulées par une pause ;
+ * - patient sorti du suivi (transfert, arrêt, décès) : comme une ordonnance en pause, rien n'est prévu ; au retour en suivi actif, les prises reviennent ;
  * - prises futures en attente qui ne correspondent plus (ligne modifiée, pause, arrêt, fin avancée) : CANCELLED.
  * Les prises passées et celles qui ont déjà une réponse ne sont jamais touchées.
  */
 export const syncPrescriptionDoses = async (prescriptionId: string, now = new Date()): Promise<DoseSyncResult> => {
-  const [row] = await db.select({ prescription, timeZone: patient.timeZone })
+  const [row] = await db.select({ prescription, timeZone: patient.timeZone, careStatus: patient.careStatus })
     .from(prescription).innerJoin(patient, eq(prescription.patientId, patient.id))
     .where(eq(prescription.id, prescriptionId)).limit(1);
   if (!row) return { prescriptionId, upserted: 0, cancelled: 0 };
   const current = row.prescription;
   const timeZone = isValidTimeZone(row.timeZone) ? row.timeZone : DEFAULT_TIME_ZONE;
 
-  const items = current.status === "ACTIVE"
+  const items = current.status === "ACTIVE" && keepsTreatment(row.careStatus)
     ? await db.select({ id: prescriptionItem.id, medicationId: prescriptionItem.medicationId, schedule: prescriptionItem.schedule, validFrom: prescriptionItem.validFrom })
       .from(prescriptionItem).where(and(eq(prescriptionItem.prescriptionId, current.id), isNull(prescriptionItem.validTo)))
     : [];

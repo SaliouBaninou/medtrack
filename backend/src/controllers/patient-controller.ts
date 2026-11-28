@@ -11,6 +11,7 @@ import { auth } from "../lib/auth.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { CONSENT_VERSION, consentState } from "../services/consent.rules.js";
 import { applyConsentChoice, loadConsentRows } from "./privacy-controller.js";
+import { ltfuSuggestionsFor } from "../services/care-status.js";
 import type {
   CreatePatientInput,
   PatientFilterInput,
@@ -188,7 +189,9 @@ export const getMyPatient = async (
     const data = await db.query.patient.findFirst({ where: { userId: res.locals.user!.id } });
     if (!data) return res.status(404).json({ success: false, code: "PATIENT_PROFILE_MISSING", message: "Aucun profil patient n'est associé à ce compte." });
     const consents = consentState(await loadConsentRows(data.id));
-    return res.status(200).json({ success: true, patient: data, consents, consentRequired: consents.careRequired, consentVersion: CONSENT_VERSION });
+    // Le statut de suivi (« perdu de vue »…) est une information de l'équipe soignante : il figure dans l'export des données, pas dans l'application.
+    const { careStatus: _careStatus, careStatusSince: _careStatusSince, ...profile } = data;
+    return res.status(200).json({ success: true, patient: profile, consents, consentRequired: consents.careRequired, consentVersion: CONSENT_VERSION });
   } catch (error) {
     console.error("Erreur récupération du profil patient :", error);
     return res.status(500).json({ success: false, message: "Une erreur est survenue lors de la récupération du profil patient." });
@@ -202,11 +205,12 @@ export const getPatients = async (
   try {
     const scope = await getPatientScope(res.locals.user?.role, res.locals.user!.id);
     if (scope.kind === "none") return res.status(403).json({ success: false, message: "Aucun établissement n'est associé à ce compte." });
-    const { page, limit, search } = res.locals.validatedQuery as PatientFilterInput;
+    const { page, limit, search, careStatus } = res.locals.validatedQuery as PatientFilterInput;
     const searchFilter = search
       ? or(
           ilike(user.name, `%${search}%`), ilike(user.email, `%${search}%`),
           ilike(patient.phone, `%${search}%`), ilike(patient.residence, `%${search}%`),
+          ilike(patient.code, `%${search}%`), ilike(patient.fileNumber, `%${search}%`),
         )
       : undefined;
     // Stagiaire : uniquement les patients affectés en cours, par le médecin qui les suit encore (même règle que patient-access).
@@ -221,7 +225,7 @@ export const getPatients = async (
     // Psychologue : uniquement les patients qui lui sont reliés, dans son établissement (même règle que patient-access).
     const psychologistFilter = scope.kind === "psychologist" ? and(eq(patient.psychologistId, scope.psychologistId), eq(patient.etablissementId, scope.etablissementId)) : undefined;
     const scopeFilter = scope.kind === "hospital" ? eq(patient.etablissementId, scope.etablissementId) : scope.kind === "doctor" ? eq(patient.doctorId, scope.doctorId) : scope.kind === "psychologist" ? psychologistFilter : internFilter;
-    const filters = and(scopeFilter, searchFilter);
+    const filters = and(scopeFilter, searchFilter, careStatus ? eq(patient.careStatus, careStatus) : undefined);
     const [total] = await db.select({ total: count() })
       .from(patient).innerJoin(user, eq(patient.userId, user.id)).where(filters);
     const rows = await db.select({
@@ -233,10 +237,12 @@ export const getPatients = async (
       .from(patient).innerJoin(user, eq(patient.userId, user.id)).where(filters)
       .limit(limit).offset((page - 1) * limit).orderBy(user.name);
     const totalItems = Number(total?.total ?? 0);
+    // Suggestion « perdu de vue » pour l'équipe soignante (jamais appliquée automatiquement).
+    const suggestions = scope.kind === "hospital" ? new Map() : await ltfuSuggestionsFor(rows.map((row) => ({ id: row.patient.id, careStatus: row.patient.careStatus })));
     return res.status(200).json({
       success: true,
       patients: rows.map(({ patient: profile, user: account, hasSignIn }) => ({
-        ...profile, user: { ...account, email: isPlaceholderEmail(account.email) ? null : account.email },
+        ...profile, ltfuSuggestion: suggestions.get(profile.id) ?? null, user: { ...account, email: isPlaceholderEmail(account.email) ? null : account.email },
         banned: account.banned, banReason: account.banReason, appAccess: appAccessStatus(account.email, Boolean(hasSignIn)),
       })),
       pagination: { currentPage: page, perPage: limit, totalItems, totalPages: Math.ceil(totalItems / limit) },
@@ -380,6 +386,7 @@ export const unbanPatient = async (
     if (!(await canSuspendPatient(res.locals.user?.role, res.locals.user!.id, existing))) {
       return res.status(403).json({ success: false, message: "Ce patient n'est pas rattaché à votre établissement." });
     }
+    if (existing.careStatus === "DECEASED") return res.status(409).json({ success: false, message: "Ce patient est déclaré décédé : son accès ne peut pas être réactivé. Si c'est une erreur, le médecin traitant corrige le statut." });
     await auth.api.unbanUser({ body: { userId: existing.userId }, headers: fromNodeHeaders(req.headers) });
     return res.status(200).json({ success: true, message: "Patient réactivé avec succès." });
   } catch (error) {

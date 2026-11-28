@@ -4,7 +4,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import type { infer as Infer } from "zod";
 import { randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { consultation, doctor, hivClinicalStage, hivDiagnosis, hivDiagnosticTest, medicalHistory, medicalRecord, medicalRecordRevision, opportunisticInfection, patient, patientAllergy, patientDiagnosis, user, vitalSign } from "../db/schema.js";
+import { consultation, doctor, hivClinicalStage, hivDiagnosis, hivDiagnosticTest, medicalHistory, medicalRecord, medicalRecordRevision, opportunisticInfection, patient, patientCareStatusEvent, patientAllergy, patientDiagnosis, user, vitalSign } from "../db/schema.js";
 import type { BatchItem } from "drizzle-orm/batch";
 import { auditStatement } from "../services/audit.js";
 import { diffEntry, toColumnValues } from "../services/record-revision.rules.js";
@@ -191,7 +191,7 @@ router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("
   try {
     const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
-    const [histories, consultations, diagnoses, measurements, hivDiagnoses, hivTests, hivStages, infections] = await Promise.all([
+    const [histories, consultations, diagnoses, measurements, hivDiagnoses, hivTests, hivStages, infections, statusEvents] = await Promise.all([
       db.select().from(medicalHistory).where(recordScope(medicalHistory, access.patientId, access.etablissementFilter)),
       db.select().from(consultation).where(recordScope(consultation, access.patientId, access.etablissementFilter)),
       db.select().from(patientDiagnosis).where(recordScope(patientDiagnosis, access.patientId, access.etablissementFilter)),
@@ -200,6 +200,7 @@ router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("
       db.select().from(hivDiagnosticTest).where(and(recordScope(hivDiagnosticTest, access.patientId, access.etablissementFilter), isNull(hivDiagnosticTest.retractedAt))),
       db.select().from(hivClinicalStage).where(and(recordScope(hivClinicalStage, access.patientId, access.etablissementFilter), isNull(hivClinicalStage.retractedAt))),
       db.select().from(opportunisticInfection).where(and(recordScope(opportunisticInfection, access.patientId, access.etablissementFilter), isNull(opportunisticInfection.retractedAt))),
+      db.select().from(patientCareStatusEvent).where(recordScope(patientCareStatusEvent, access.patientId, access.etablissementFilter)),
     ]);
     const events = [
       ...histories.map((item) => ({ id: item.id, type: "MEDICAL_HISTORY", date: item.createdAt, title: item.description, status: item.status })),
@@ -215,6 +216,7 @@ router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("
         { id: item.id, type: "OPPORTUNISTIC_INFECTION", date: item.diagnosedOn, title: item.otherName ?? item.condition, status: item.certainty },
         ...(item.endedOn ? [{ id: `${item.id}-ended`, type: "OPPORTUNISTIC_INFECTION", date: item.endedOn, title: item.otherName ?? item.condition, status: item.status }] : []),
       ]),
+      ...statusEvents.map((item) => ({ id: item.id, type: "CARE_STATUS", date: item.effectiveOn, title: item.status, status: item.correction ? "CORRECTION" : "RECORDED" })),
       ...measurements.map((item) => ({ id: item.id, type: "VITAL_SIGN", date: item.measuredAt, title: `${item.measurementType}: ${item.value} ${item.unit}`, status: "RECORDED" })),
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     await writeAudit(access, getActor(res)!, "READ", "TIMELINE");

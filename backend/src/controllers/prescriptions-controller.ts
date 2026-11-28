@@ -10,6 +10,7 @@ import {
 } from "../db/schema.js";
 import type { AuthenticatedLocals } from "../middleware/authentication.js";
 import { syncPrescriptionDosesSafely } from "../services/dose-generation.js";
+import { leavesCare } from "../services/care-status.rules.js";
 import { checkPrescriptionSafety, evaluateOverride, type SafetyReport } from "../services/drug-safety.js";
 import { evaluateInteractionAlertSafely } from "../services/other-intakes.js";
 import { loadDoctorProfile, loadPatientAccess } from "../services/patient-access.js";
@@ -147,12 +148,15 @@ export const checkSafety = async (req: Request<{ patientId: string }, {}, { medi
   }
 };
 
+const notInCareMessage = "Ce patient n'est plus suivi (transfert, arrêt ou décès) : remettez-le en suivi actif avant de prescrire ou de reprendre un traitement.";
+
 export const createPrescription = async (req: Request<{ patientId: string }, {}, PrescriptionBody>, res: Response<unknown, Locals>) => {
   try {
     const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor"]);
     if (!access.allowed || access.as !== "doctor") return res.status(404).json(notFound);
-    const [target] = await db.select({ anonymizedAt: patient.anonymizedAt }).from(patient).where(eq(patient.id, access.patientId)).limit(1);
+    const [target] = await db.select({ anonymizedAt: patient.anonymizedAt, careStatus: patient.careStatus }).from(patient).where(eq(patient.id, access.patientId)).limit(1);
     if (target?.anonymizedAt) return res.status(409).json({ success: false, code: "PATIENT_ACCOUNT_DELETED", message: "Ce patient a supprimé son compte : aucune nouvelle ordonnance ne peut lui être prescrite." });
+    if (target && leavesCare(target.careStatus)) return res.status(409).json({ success: false, code: "PATIENT_NOT_IN_CARE", message: notInCareMessage });
     const body = req.body;
     if (!(await checkDiagnosis(body.diagnosisId, access.patientId, access.etablissementId))) {
       return res.status(400).json({ success: false, message: "Le diagnostic choisi n'appartient pas au dossier de ce patient." });
@@ -288,6 +292,10 @@ export const updatePrescriptionStatus = async (req: Request<Params, {}, { status
     if (!current) return res.status(404).json(prescriptionNotFound);
     if (!(ALLOWED_TRANSITIONS[current.status] ?? []).includes(req.body.status)) {
       return res.status(409).json({ success: false, message: `Passage de ${current.status} à ${req.body.status} impossible.` });
+    }
+    if (req.body.status === "ACTIVE") {
+      const [target] = await db.select({ careStatus: patient.careStatus }).from(patient).where(eq(patient.id, access.patientId)).limit(1);
+      if (target && leavesCare(target.careStatus)) return res.status(409).json({ success: false, code: "PATIENT_NOT_IN_CARE", message: notInCareMessage });
     }
     const actions = { ACTIVE: "RESUME", PAUSED: "PAUSE", CANCELLED: "CANCEL" } as const;
     await db.batch([

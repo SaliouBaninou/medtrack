@@ -1,4 +1,5 @@
 
+import { CARE_STATUSES } from "../services/care-status.rules.js";
 import z from "zod";
 
 // ===============================
@@ -126,6 +127,7 @@ export const patientFilterSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().max(255).optional(),
+  careStatus: z.enum(CARE_STATUSES).optional(),
 }).strict();
 
 export const unassignedPatientSearchSchema = z.object({
