@@ -20,7 +20,7 @@ type Locals = Partial<AuthenticatedLocals> & { validatedQuery?: DosePlanningQuer
  */
 export const getDosePlanning = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json({ success: false, message: "Patient introuvable ou non suivi par vous." });
     void auditPatientRead(access, res.locals.user, "DOSE_PLANNING");
 

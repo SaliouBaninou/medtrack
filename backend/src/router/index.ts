@@ -12,6 +12,7 @@ import monitoringRouter from "./monitoring.js";
 import privacyRouter from "./privacy.js";
 import otherIntakeRouter from "./other-intakes.js";
 import statisticsRouter from "./statistics.js";
+import psychologistRouter from "./psychologists.js";
 
 const router = Router();
 
@@ -49,5 +50,6 @@ router.use(doseRouter);
 router.use(monitoringRouter);
 router.use(otherIntakeRouter);
 router.use(statisticsRouter);
+router.use(psychologistRouter);
 
 export default router;

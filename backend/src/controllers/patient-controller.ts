@@ -3,7 +3,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { and, count, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { db } from "../db/index.js";
-import { account as authAccount, doctor, etablissement, hospitalAdmin, intern, patient, patientAssignment, patientInvitation, user } from "../db/schema.js";
+import { account as authAccount, doctor, etablissement, hospitalAdmin, intern, patient, patientAssignment, patientInvitation, psychologist, user } from "../db/schema.js";
 import { sendPatientInvitationEmail } from "../resend/email.js";
 import { recordAudit } from "../services/audit.js";
 import { appAccessStatus, isPlaceholderEmail, placeholderEmail } from "../services/patient-registration.rules.js";
@@ -22,7 +22,7 @@ import type {
 type PatientLocals = Partial<AuthenticatedLocals> & {
   validatedQuery?: PatientFilterInput | { search: string };
 };
-type PatientScope = { kind: "all" } | { kind: "hospital"; etablissementId: string } | { kind: "doctor"; etablissementId: string; doctorId: string } | { kind: "intern"; etablissementId: string; internId: string } | { kind: "none" };
+type PatientScope = { kind: "all" } | { kind: "hospital"; etablissementId: string } | { kind: "doctor"; etablissementId: string; doctorId: string } | { kind: "intern"; etablissementId: string; internId: string } | { kind: "psychologist"; etablissementId: string; psychologistId: string } | { kind: "none" };
 
 const isForeignKeyViolation = (error: unknown): boolean => {
   const candidate = error as { code?: unknown; cause?: unknown } | null;
@@ -48,6 +48,11 @@ const getPatientScope = async (role: string | null | undefined, userId: string):
     const [profile] = await db.select({ etablissementId: intern.etablissementId, internId: intern.id })
       .from(intern).where(and(eq(intern.userId, userId), eq(intern.status, "active"))).limit(1);
     return profile ? { kind: "intern", etablissementId: profile.etablissementId, internId: profile.internId } : { kind: "none" };
+  }
+  if (roles.includes("psychologue")) {
+    const [profile] = await db.select({ etablissementId: psychologist.etablissementId, psychologistId: psychologist.id })
+      .from(psychologist).where(and(eq(psychologist.userId, userId), eq(psychologist.status, "active"))).limit(1);
+    return profile ? { kind: "psychologist", etablissementId: profile.etablissementId, psychologistId: profile.psychologistId } : { kind: "none" };
   }
   return { kind: "none" };
 };
@@ -213,7 +218,9 @@ export const getPatients = async (
           eq(patientAssignment.assignedByDoctorId, patient.doctorId),
         ))))
       : undefined;
-    const scopeFilter = scope.kind === "hospital" ? eq(patient.etablissementId, scope.etablissementId) : scope.kind === "doctor" ? eq(patient.doctorId, scope.doctorId) : internFilter;
+    // Psychologue : uniquement les patients qui lui sont reliés, dans son établissement (même règle que patient-access).
+    const psychologistFilter = scope.kind === "psychologist" ? and(eq(patient.psychologistId, scope.psychologistId), eq(patient.etablissementId, scope.etablissementId)) : undefined;
+    const scopeFilter = scope.kind === "hospital" ? eq(patient.etablissementId, scope.etablissementId) : scope.kind === "doctor" ? eq(patient.doctorId, scope.doctorId) : scope.kind === "psychologist" ? psychologistFilter : internFilter;
     const filters = and(scopeFilter, searchFilter);
     const [total] = await db.select({ total: count() })
       .from(patient).innerJoin(user, eq(patient.userId, user.id)).where(filters);

@@ -188,7 +188,7 @@ router.get("/patients/me", requireAuthentication, requireRole("patient"), getMyP
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.get("/patients", requireAuthentication, requireRole("admin", "medecin", "stagiaire"), validate({ query: patientFilterSchema }), getPatients);
+router.get("/patients", requireAuthentication, requireRole("admin", "medecin", "stagiaire", "psychologue"), validate({ query: patientFilterSchema }), getPatients);
 
 /**
  * @openapi

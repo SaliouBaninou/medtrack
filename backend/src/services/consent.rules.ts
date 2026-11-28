@@ -12,13 +12,14 @@ export type ConsentStatus = { granted: boolean; version: string; at: Date } | nu
 export type ConsentState = { care: ConsentStatus; research: ConsentStatus; careRequired: boolean; outdated: boolean };
 
 /** Version du texte présenté au patient. Toute modification du texte change la version et redemande l'accord. */
-export const CONSENT_VERSION = "2026-11-v1";
+// v2 (2026-11-28) : ajout du psychologue relié par le médecin ; les patients ayant accepté la v1 sont invités à relire le texte.
+export const CONSENT_VERSION = "2026-11-v2";
 
 export const CONSENT_TEXTS = {
   CARE: {
     title: "Suivi médical",
     required: true,
-    body: "J’accepte que mes données de santé (profil, traitements, prises de médicaments, effets indésirables déclarés) soient enregistrées dans MedTrack et consultées par le médecin qui me suit, et par les stagiaires qu’il m’affecte, pour assurer mon suivi médical. Ce consentement est nécessaire pour utiliser l’application.",
+    body: "J’accepte que mes données de santé (profil, traitements, prises de médicaments, effets indésirables déclarés) soient enregistrées dans MedTrack et consultées par le médecin qui me suit, par les stagiaires qu’il m’affecte et par le psychologue qu’il me désigne, pour assurer mon suivi médical. Les notes de suivi psychologique ne sont accessibles qu’à mon médecin et à ce psychologue. Ce consentement est nécessaire pour utiliser l’application.",
   },
   RESEARCH: {
     title: "Études sur l’observance",

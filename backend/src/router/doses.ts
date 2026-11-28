@@ -23,7 +23,7 @@ const router = Router();
  *       200: { description: Planning des prises }
  *       404: { description: Patient introuvable ou non suivi }
  */
-router.get("/patients/:patientId/doses", requireAuthentication, requireRole("patient", "medecin", "stagiaire"), validate({ params: doseParams, query: dosePlanningQuery }), getDosePlanning);
+router.get("/patients/:patientId/doses", requireAuthentication, requireRole("patient", "medecin", "stagiaire", "psychologue"), validate({ params: doseParams, query: dosePlanningQuery }), getDosePlanning);
 
 /** Réponses du patient (J'ai pris / Pas pris + motifs / Rappeler). Résultat par réponse ; un eventId déjà reçu est sans effet. */
 router.post("/patients/:patientId/doses/responses", requireAuthentication, requireRole("patient"), validate({ params: doseParams, body: doseResponsesBody }), recordDoseResponses);

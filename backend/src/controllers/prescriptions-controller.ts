@@ -84,7 +84,7 @@ const loadPrescriptions = async (where: ReturnType<typeof and>, includeOverrides
 /** Traitement ARV du patient (F07) : ligne en vigueur, médicaments du schéma actuel et historique des lignes. */
 export const getPatientTreatmentLines = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "TREATMENT_LINES");
     return res.status(200).json({ success: true, ...(await patientLineSummary(access.patientId, access.etablissementFilter)) });
@@ -95,7 +95,7 @@ export const getPatientTreatmentLines = async (req: Request<{ patientId: string 
 
 export const listPatientPrescriptions = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "PRESCRIPTIONS");
     const where = and(

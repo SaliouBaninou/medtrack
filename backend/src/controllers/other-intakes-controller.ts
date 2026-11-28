@@ -23,7 +23,7 @@ const PATIENT_ATTENTION = "Parlez-en à votre médecin, sans arrêter votre trai
 /** Ce que le patient prend en plus, avec l'analyse des interactions. Le patient voit seulement quelles prises sont à signaler. */
 export const listOtherIntakes = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "OTHER_INTAKES");
     const rows = await db.select({

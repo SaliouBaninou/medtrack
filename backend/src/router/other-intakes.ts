@@ -9,8 +9,8 @@ const router = Router();
 
 // Ce que le patient prend en plus (plantes, automédication, compléments, alcool) : déclaré par le patient ou son médecin,
 // lu par l'équipe soignante, analysé en permanence face aux traitements en cours.
-router.get("/other-intakes/suggestions", requireAuthentication, requireRole("patient", "medecin", "stagiaire"), validate({ query: intakeSuggestionQuery }), getIntakeSuggestions);
-router.get("/patients/:patientId/other-intakes", requireAuthentication, requireRole("patient", "medecin", "stagiaire"), validate({ params: patientParams }), listOtherIntakes);
+router.get("/other-intakes/suggestions", requireAuthentication, requireRole("patient", "medecin", "stagiaire", "psychologue"), validate({ query: intakeSuggestionQuery }), getIntakeSuggestions);
+router.get("/patients/:patientId/other-intakes", requireAuthentication, requireRole("patient", "medecin", "stagiaire", "psychologue"), validate({ params: patientParams }), listOtherIntakes);
 router.post("/patients/:patientId/other-intakes", requireAuthentication, requireRole("patient", "medecin"), validate({ params: patientParams, body: intakeBody }), createOtherIntake);
 router.patch("/patients/:patientId/other-intakes/:intakeId", requireAuthentication, requireRole("patient", "medecin"), validate({ params: intakeParams, body: intakeUpdateBody }), updateOtherIntake);
 

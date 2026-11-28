@@ -32,7 +32,7 @@ const audit = (patientId: string, actorUserId: string, action: string, entityTyp
 /** Observance d'un patient : résumé 7 jours et sur la période, courbe par jour, série en cours, motifs de non-prise. */
 export const getPatientAdherence = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "ADHERENCE");
     const days = Number(res.locals.validatedQuery?.days ?? 30);
@@ -68,7 +68,7 @@ export const getPatientAdherence = async (req: Request<{ patientId: string }>, r
 
 export const listSideEffects = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "SIDE_EFFECTS");
     const reports = await db.select({ report: sideEffectReport, medicationName: medication.brandName, reviewerName: user.name })
@@ -191,7 +191,7 @@ export const listAlerts = async (_req: Request, res: Response<unknown, Locals>) 
 
 export const listPatientAlerts = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "ALERTS");
     const rows = await db.select().from(alert)

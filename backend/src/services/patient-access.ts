@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
-import { doctor, intern, patient, patientAssignment } from "../db/schema.js";
+import { doctor, intern, patient, patientAssignment, psychologist } from "../db/schema.js";
 import { decidePatientAccess, getRoles } from "./patient-access.policy.js";
 import { recordAudit } from "./audit.js";
 import type { AccessActor, AccessAs, PatientAccessDecision, PatientFacts } from "./patient-access.policy.js";
@@ -23,6 +23,12 @@ export const loadInternProfile = async (userId: string): Promise<Profile | null>
   return profile ?? null;
 };
 
+export const loadPsychologistProfile = async (userId: string): Promise<Profile | null> => {
+  const [profile] = await db.select({ id: psychologist.id, etablissementId: psychologist.etablissementId, status: psychologist.status })
+    .from(psychologist).where(eq(psychologist.userId, userId)).limit(1);
+  return profile ?? null;
+};
+
 export const loadActor = async (user: { id: string; role?: string | null }): Promise<AccessActor> => {
   const roles = getRoles(user.role ?? "patient");
   return {
@@ -30,11 +36,12 @@ export const loadActor = async (user: { id: string; role?: string | null }): Pro
     roles,
     doctor: roles.includes("medecin") ? await loadDoctorProfile(user.id) : null,
     intern: roles.includes("stagiaire") ? await loadInternProfile(user.id) : null,
+    psychologist: roles.includes("psychologue") ? await loadPsychologistProfile(user.id) : null,
   };
 };
 
 export const loadPatientFacts = async (patientId: string): Promise<PatientFacts | null> => {
-  const [profile] = await db.select({ id: patient.id, userId: patient.userId, etablissementId: patient.etablissementId, doctorId: patient.doctorId })
+  const [profile] = await db.select({ id: patient.id, userId: patient.userId, etablissementId: patient.etablissementId, doctorId: patient.doctorId, psychologistId: patient.psychologistId })
     .from(patient).where(eq(patient.id, patientId)).limit(1);
   if (!profile) return null;
   const activeAssignments = await db.select({
@@ -57,7 +64,7 @@ export const loadPatientAccess = async (
   if (!decision.allowed) {
     await recordAudit({
       actorUserId: user.id, actorRole: user.role ?? null, patientId: facts?.id ?? null,
-      etablissementId: actor.doctor?.etablissementId ?? actor.intern?.etablissementId ?? facts?.etablissementId ?? null,
+      etablissementId: actor.doctor?.etablissementId ?? actor.intern?.etablissementId ?? actor.psychologist?.etablissementId ?? facts?.etablissementId ?? null,
       action: "PATIENT_ACCESS", entityType: "PATIENT", entityId: patientId, outcome: "DENIED", reason: decision.reason,
       metadata: { allowedAs },
     });

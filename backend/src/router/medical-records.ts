@@ -28,9 +28,9 @@ async function writeAudit(access: { patientId: string; etablissementId: string |
 }
 function getActor(res: import("express").Response<unknown, Partial<AuthenticatedLocals>>) { return res.locals.user?.id; }
 
-router.get("/patients/:patientId/medical-record", requireAuthentication, requireRole("medecin", "stagiaire", "patient"), validate({ params: patientIdParam }), async (req, res) => {
+router.get("/patients/:patientId/medical-record", requireAuthentication, requireRole("medecin", "stagiaire", "psychologue", "patient"), validate({ params: patientIdParam }), async (req, res) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     const { etablissementFilter } = access;
     const [identity] = await db.select({ patient, user: { id: user.id, name: user.name, email: user.email, image: user.image } }).from(patient).innerJoin(user, eq(patient.userId, user.id)).where(eq(patient.id, access.patientId));
@@ -172,9 +172,9 @@ for (const editable of editables) {
 }
 
 /** Historique des corrections d'une entrée : lecture pour le médecin et le stagiaire affecté, dans leur établissement. */
-router.get("/patients/:patientId/revisions/:entryId", requireAuthentication, requireRole("medecin", "stagiaire"), validate({ params: entryParams }), async (req, res) => {
+router.get("/patients/:patientId/revisions/:entryId", requireAuthentication, requireRole("medecin", "stagiaire", "psychologue"), validate({ params: entryParams }), async (req, res) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern", "psychologist"]);
     if (!access.allowed || access.as === "patient") return res.status(404).json(notFound);
     const revisions = await db.select({ revision: medicalRecordRevision, actorName: user.name }).from(medicalRecordRevision)
       .innerJoin(user, eq(medicalRecordRevision.actorUserId, user.id))
@@ -187,9 +187,9 @@ router.get("/patients/:patientId/revisions/:entryId", requireAuthentication, req
   }
 });
 
-router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("medecin", "stagiaire"), validate({ params: patientIdParam }), async (req, res) => {
+router.get("/patients/:patientId/timeline", requireAuthentication, requireRole("medecin", "stagiaire", "psychologue"), validate({ params: patientIdParam }), async (req, res) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     const [histories, consultations, diagnoses, measurements] = await Promise.all([
       db.select().from(medicalHistory).where(recordScope(medicalHistory, access.patientId, access.etablissementFilter)),

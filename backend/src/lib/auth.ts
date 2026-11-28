@@ -41,6 +41,10 @@ export const stagiaireRole = accessControl.newRole({
   etablissement: ["read"],
 });
 
+export const psychologueRole = accessControl.newRole({
+  etablissement: ["read"],
+});
+
 export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
@@ -91,6 +95,7 @@ export const auth = betterAuth({
         patient: patientRole,
         medecin: medecinRole,
         stagiaire: stagiaireRole,
+        psychologue: psychologueRole,
       },
       adminRoles: ["superadmin"],
       defaultRole: "patient",

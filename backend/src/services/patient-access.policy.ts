@@ -16,6 +16,7 @@ export type AccessActor = {
   roles: string[];
   doctor: Profile | null;
   intern: Profile | null;
+  psychologist: Profile | null;
 };
 
 export type PatientFacts = {
@@ -23,6 +24,8 @@ export type PatientFacts = {
   userId: string;
   etablissementId: string | null;
   doctorId: string | null;
+  /** Psychologue relié au patient par son médecin traitant (P2.3). */
+  psychologistId: string | null;
   activeAssignments: { internId: string; assignedByDoctorId: string; etablissementId: string }[];
 };
 
@@ -34,7 +37,8 @@ export type AccessDenialReason =
   | "INACTIVE_PROFILE"
   | "OTHER_ETABLISSEMENT"
   | "NOT_FOLLOWING_DOCTOR"
-  | "NOT_ASSIGNED";
+  | "NOT_ASSIGNED"
+  | "NOT_LINKED";
 
 export type GrantedAccess =
   /** Le patient lui-même : tout son dossier, sans filtre d'établissement. */
@@ -42,7 +46,9 @@ export type GrantedAccess =
   /** Le médecin qui suit le patient, dans son établissement : lecture et écriture. */
   | { allowed: true; as: "doctor"; patientId: string; doctorId: string; etablissementId: string; etablissementFilter: string }
   /** Le stagiaire affecté par ce médecin, dans le même établissement : lecture seule. */
-  | { allowed: true; as: "intern"; patientId: string; internId: string; etablissementId: string; etablissementFilter: string };
+  | { allowed: true; as: "intern"; patientId: string; internId: string; etablissementId: string; etablissementFilter: string }
+  /** Le psychologue relié au patient, dans le même établissement : dossier en lecture seule, suivi psychologique en écriture. */
+  | { allowed: true; as: "psychologist"; patientId: string; psychologistId: string; etablissementId: string; etablissementFilter: string };
 
 export type PatientAccessDecision = GrantedAccess | { allowed: false; reason: AccessDenialReason };
 
@@ -86,6 +92,16 @@ export const decidePatientAccess = (
       assignment.assignedByDoctorId === facts.doctorId);
     if (!assigned) return deny("NOT_ASSIGNED");
     return { allowed: true, as: "intern", patientId: facts.id, internId: profile.id, etablissementId: profile.etablissementId, etablissementFilter: profile.etablissementId };
+  }
+
+  if (actor.roles.includes("psychologue")) {
+    if (!allowedAs.includes("psychologist")) return deny("ROLE_NOT_ALLOWED");
+    const profile = actor.psychologist;
+    if (!profile) return deny("NO_PROFILE");
+    if (profile.status !== "active") return deny("INACTIVE_PROFILE");
+    if (facts.etablissementId !== profile.etablissementId) return deny("OTHER_ETABLISSEMENT");
+    if (facts.psychologistId !== profile.id) return deny("NOT_LINKED");
+    return { allowed: true, as: "psychologist", patientId: facts.id, psychologistId: profile.id, etablissementId: profile.etablissementId, etablissementFilter: profile.etablissementId };
   }
 
   // Admin et superadmin n'ont pas accès au contenu médical (v1.1, à confirmer par l'équipe médicale).

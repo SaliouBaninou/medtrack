@@ -22,7 +22,7 @@ const fail = (res: Response, message: string, error: unknown) => {
 /** Charges virales et CD4 du patient, avec le résumé (statut, échec suspecté, prochaine charge virale conseillée). */
 export const listHivLabs = async (req: Request<{ patientId: string }>, res: Response<unknown, Locals>) => {
   try {
-    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern"]);
+    const access = await loadPatientAccess(res.locals.user!, req.params.patientId, ["patient", "doctor", "intern", "psychologist"]);
     if (!access.allowed) return res.status(404).json(notFound);
     void auditPatientRead(access, res.locals.user, "HIV_LABS");
     // Le patient ne voit pas les résultats retirés ; l'équipe soignante les voit barrés, avec le motif.
