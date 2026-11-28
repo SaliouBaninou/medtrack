@@ -42,8 +42,8 @@ export function PsychologistLinkCard({ patientId }: { patientId: string }) {
   </CardContent></Card>
 }
 
-/** Suivi psychologique : lecture et ajout pour le médecin traitant et le psychologue relié (l'API refuse tout autre accès). */
-export function PsychNotesPanel({ patientId }: { patientId: string }) {
+/** Suivi psychologique : rédigé par le psychologue relié ; le médecin traitant le lit sans pouvoir écrire (l'API refuse tout autre accès). */
+export function PsychNotesPanel({ patientId, canWrite }: { patientId: string; canWrite: boolean }) {
   const notes = usePsychNotes(patientId)
   const create = useCreatePsychNote(patientId)
   const empty = { sessionAt: nowLocal(), type: "SESSION", content: "", plan: "", riskLevel: "", nextSessionOn: "" }
@@ -60,8 +60,8 @@ export function PsychNotesPanel({ patientId }: { patientId: string }) {
   }
 
   return <Card><CardHeader><CardTitle className="flex items-center gap-2"><Brain className="size-5" />Suivi psychologique</CardTitle></CardHeader><CardContent className="space-y-5">
-    <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground"><Lock className="mt-0.5 size-3.5 shrink-0" />Accès restreint : le médecin traitant et le psychologue relié. Ces notes ne sont visibles ni du patient, ni des stagiaires, ni de l’administration. Chaque consultation est tracée.</p>
-    <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => void submit(event)}>
+    <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground"><Lock className="mt-0.5 size-3.5 shrink-0" />Accès restreint : rédigé par le psychologue relié, consultable par le médecin traitant. Ces notes ne sont visibles ni du patient, ni des stagiaires, ni de l’administration. Chaque consultation est tracée.</p>
+    {canWrite ? <form className="grid gap-3 md:grid-cols-2" onSubmit={(event) => void submit(event)}>
       <label className="grid gap-1.5 text-sm"><span className="font-medium">Date et heure *</span><Input type="datetime-local" required value={form.sessionAt} onChange={(event) => set("sessionAt", event.target.value)} /></label>
       <label className="grid gap-1.5 text-sm"><span className="font-medium">Type *</span><select className="h-9 rounded-lg border bg-background px-2" value={form.type} onChange={(event) => set("type", event.target.value)}>{PSYCH_NOTE_TYPES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="grid gap-1.5 text-sm md:col-span-2"><span className="font-medium">Observations *</span><textarea className="min-h-28 rounded-lg border bg-background px-3 py-2" required minLength={2} value={form.content} onChange={(event) => set("content", event.target.value)} /></label>
@@ -69,7 +69,7 @@ export function PsychNotesPanel({ patientId }: { patientId: string }) {
       <label className="grid gap-1.5 text-sm"><span className="font-medium">Niveau de risque évalué</span><select className="h-9 rounded-lg border bg-background px-2" value={form.riskLevel} onChange={(event) => set("riskLevel", event.target.value)}><option value="">Non évalué</option>{RISK_LEVELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label className="grid gap-1.5 text-sm"><span className="font-medium">Prochaine séance</span><Input type="date" value={form.nextSessionOn} onChange={(event) => set("nextSessionOn", event.target.value)} /></label>
       <div className="md:col-span-2"><Button type="submit" disabled={create.isPending || form.content.trim().length < 2}>{create.isPending ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Plus className="mr-2 size-4" />}Ajouter la note</Button></div>
-    </form>
+    </form> : <p className="text-sm text-muted-foreground">Lecture seule : seul le psychologue relié au patient rédige ce suivi. Si aucun psychologue n’est relié, reliez-en un depuis la vue d’ensemble.</p>}
     {notes.isLoading ? <Skeleton className="h-24 w-full" /> : notes.isError ? <p className="text-sm text-destructive">{errorText(notes.error)}</p> : notes.data?.notes.length
       ? <div className="space-y-3">{notes.data.notes.map((note) => <article key={note.id} className="rounded-xl border p-4 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">{label(PSYCH_NOTE_TYPES, note.type)} · {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(note.sessionAt))}</h3>{note.riskLevel && <Badge variant={note.riskLevel === "HIGH" ? "destructive" : "outline"}>Risque : {label(RISK_LEVELS, note.riskLevel)}</Badge>}</div>

@@ -81,7 +81,7 @@ const dateLabel = (value?: string | null) => value ? new Intl.DateTimeFormat("fr
 export default function MedicalRecord() {
   const { patientId = "" } = useParams()
   // Stagiaire et psychologue consultent le même dossier en lecture seule ; l'API refuse de toute façon leurs écritures.
-  // Le suivi psychologique n'est ouvert qu'au médecin traitant et au psychologue relié (jamais au stagiaire).
+  // Le suivi psychologique est rédigé par le psychologue relié ; le médecin traitant le lit seulement (jamais le stagiaire).
   const { data: session } = authClient.useSession()
   const roles = String(session?.user.role ?? "").split(",").map((role) => role.trim())
   const isPsychologist = roles.includes("psychologue") && !roles.includes("medecin")
@@ -134,7 +134,7 @@ export default function MedicalRecord() {
 
     {section === "overview" && !readOnly && <div className="grid gap-5 lg:grid-cols-2"><InternAssignmentsCard patientId={patientId} /><PsychologistLinkCard patientId={patientId} /></div>}
 
-    {section === "psych" && <PsychNotesPanel patientId={patientId} />}
+    {section === "psych" && <PsychNotesPanel patientId={patientId} canWrite={isPsychologist} />}
 
     {section === "appointments" && <AppointmentsPanel patientId={patientId} canCreate={!isIntern} psychologistOnly={isPsychologist} />}
 
