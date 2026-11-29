@@ -265,7 +265,7 @@ H1("10. L’application mobile du patient")
 P("L’application a cinq onglets : <b>Accueil</b>, <b>Traitement</b>, <b>Dossier</b>, <b>Allergies</b> et <b>Profil</b>.")
 table(["Écran", "Ce que le patient y fait"], [
     ["Accueil", "Voit les prises du jour, son observance récente et les rappels à venir."],
-    ["Rappel et prise", "À l’heure prévue, une alarme sonne. Le patient répond « pris » ou « pas pris » (avec un motif s’il le souhaite). Une prise faite plus de 30 minutes après l’heure compte comme « en retard »."],
+    ["Rappel et prise", "Une minute avant, une notification prévient le patient ; à l’heure prévue, l’alarme sonne. En touchant la notification (ou directement si l’application est ouverte), l’écran d’alarme s’affiche : <b>glisser à droite</b> enregistre la prise, <b>glisser à gauche</b> ouvre le choix du motif de non-prise (oubli, effet indésirable, plus de médicament…). Le rappel peut être reporté de 10 minutes, 3 fois au plus. Une prise faite plus de 30 minutes après l’heure compte comme « en retard »."],
     ["Traitement", "Voit ses médicaments en cours, leur dose et leurs horaires, et les prises des 7 prochains jours. Raccourcis : « Effet indésirable » et « Je prends en plus »."],
     ["Effet indésirable", "Décrit ce qu’il ressent, sa gravité et le médicament concerné ; le médecin est prévenu par une alerte."],
     ["Je prends en plus", "Déclare des plantes, de l’automédication ou d’autres médicaments ; MedTrack vérifie les interactions avec son traitement."],

@@ -35,11 +35,14 @@ const handled = new Set<string>();
 let activeAlarm: string | null = null;
 export const setActiveAlarm = (slot: string | null) => { activeAlarm = slot; };
 
-/** App ouverte à l'heure de la prise : l'alarme plein écran sonne jusqu'à ce que le patient glisse pour l'arrêter. */
-const openAlarmScreen = (data: AlarmData) => {
+/**
+ * Écran d'alarme plein écran, à glisser pour répondre. `ring` : sonnerie en boucle (app ouverte à l'heure de la prise) ;
+ * sans sonnerie quand le patient vient de toucher la notification, qui a déjà sonné.
+ */
+const openAlarmScreen = (data: AlarmData, ring = true) => {
   if (activeAlarm === data.scheduledAt) return;
   activeAlarm = data.scheduledAt;
-  router.push({ pathname: "/alarm", params: { slot: data.scheduledAt, snoozeCount: String(data.snoozeCount) } });
+  router.push({ pathname: "/alarm", params: { slot: data.scheduledAt, snoozeCount: String(data.snoozeCount), ring: ring ? "1" : "0" } });
 };
 
 const handleResponse = async (response: Notifications.NotificationResponse, coldStart = false) => {
@@ -59,10 +62,15 @@ const handleResponse = async (response: Notifications.NotificationResponse, cold
     await sendResponses(data.doseIds.map((doseId) => ({ doseId, type: "SNOOZED", source: "NOTIFICATION" }))).catch(() => undefined);
     return;
   }
-  const action = response.actionIdentifier === ACTION_TAKEN ? "taken" : response.actionIdentifier === ACTION_NOT_TAKEN ? "not_taken" : "open";
-  // App lancée par la notification : l'accueil sert de fond à la feuille de réponse (et non l'écran de bienvenue).
+  // App lancée par la notification : l'accueil sert de fond (et non l'écran de bienvenue).
   if (coldStart) router.replace("/(tabs)/(accueil)");
-  router.push({ pathname: "/dose-response", params: { slot: data.scheduledAt, action } });
+  // Boutons « J'ai pris » / « Pas pris » de la notification : réponse rapide, sans passer par l'alarme.
+  if (response.actionIdentifier === ACTION_TAKEN || response.actionIdentifier === ACTION_NOT_TAKEN) {
+    router.push({ pathname: "/dose-response", params: { slot: data.scheduledAt, action: response.actionIdentifier === ACTION_TAKEN ? "taken" : "not_taken" } });
+    return;
+  }
+  // Appui sur la notification : écran d'alarme à glisser. La notification a déjà sonné : pas de nouvelle sonnerie.
+  openAlarmScreen(data, false);
 };
 
 /**
