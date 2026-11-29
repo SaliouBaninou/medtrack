@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { Linking, Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { authClient } from "../../../lib/auth-client";
 import { getAlarmPermission, requestAlarmPermission, rescheduleDoseAlarms, type AlarmPermission } from "../../../lib/dose-alarms";
 import { groupBySlot, isAnswerable, type DoseSlot } from "../../../lib/doses";
@@ -11,10 +13,10 @@ import { DoctorInvitationCard } from "../../../components/doctor-invitation-card
 import { AppointmentsCard } from "../../../components/appointments-card";
 import { SyncBanner } from "../../../components/sync-banner";
 import { haptic } from "../../../components/ui/haptics";
-import { Button, Card, Icon, IconTile, Notice, Screen, SectionHeader, cardShadow } from "../../../components/ui/primitives";
+import { Button, Card, Icon, IconTile, Notice, Screen, SectionHeader, cardShadow, isAndroid } from "../../../components/ui/primitives";
 import { ProgressRing } from "../../../components/ui/progress-ring";
-import { colors } from "../../../components/ui/theme";
-import { Columns } from "../../../components/ui/responsive";
+import { colors, tones, type Tone } from "../../../components/ui/theme";
+import { Columns, useResponsive } from "../../../components/ui/responsive";
 
 export default function HomeScreen() {
   const { data: session } = authClient.useSession();
@@ -24,6 +26,8 @@ export default function HomeScreen() {
   const [permission, setPermission] = useState<AlarmPermission>("granted");
   // Semaine, traitements et retours du médecin (serveur) ; chaque bloc est masqué hors connexion.
   const insights = useHomeInsights();
+  const insets = useSafeAreaInsets();
+  const { gutter } = useResponsive();
   useFocusEffect(useCallback(() => { void getAlarmPermission().then(setPermission); }, []));
 
   async function enableAlarms() {
@@ -43,26 +47,36 @@ export default function HomeScreen() {
   const todaySlots = groupBySlot(todayDoses);
   const overdue = groupBySlot(doses.filter((dose) => dose.localDate < today && isAnswerable(dose, now)));
 
-  return (
-    <Screen refreshing={refreshing} onRefresh={() => void reload("refresh")}>
-      <SyncBanner fromCache={planning?.source === "cache"} />
-      <View className="flex-row items-center justify-between gap-3 px-1">
-        <View className="min-w-0 flex-1">
-          <Text className="text-[13px] font-medium text-[#5a7068]">Bonjour,</Text>
-          <Text className="text-[24px] font-extrabold leading-[30px] tracking-[-0.5px] text-[#13302a]" numberOfLines={1}>
-            {firstName || "Bienvenue"}
-          </Text>
-        </View>
-        {planning ? (
-          <View
-            className="shrink-0 flex-row items-center gap-2 rounded-[16px] bg-white px-3.5 py-2.5"
-            style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}
-          >
-            <Icon name={{ ios: "calendar", android: "calendar_today", web: "calendar_today" }} size={15} color={colors.primary} />
-            <Text className="text-[13px] font-semibold capitalize text-[#13302a]">{dayLabel(today)}</Text>
-          </View>
-        ) : null}
+  const greetingRow = (
+    <View className="flex-row items-center justify-between gap-3 px-1">
+      <View className="min-w-0 flex-1">
+        <Text className="text-[13px] font-medium text-[#5a7068]">Bonjour,</Text>
+        <Text className="text-[24px] font-extrabold leading-[30px] tracking-[-0.5px] text-[#13302a]" numberOfLines={1}>
+          {firstName || "Bienvenue"}
+        </Text>
       </View>
+      {planning ? (
+        <View
+          className="shrink-0 flex-row items-center gap-2 rounded-[16px] bg-white px-3.5 py-2.5"
+          style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}
+        >
+          <Icon name={{ ios: "calendar", android: "calendar_today", web: "calendar_today" }} size={15} color={colors.primary} />
+          <Text className="text-[13px] font-semibold capitalize text-[#13302a]">{dayLabel(today)}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  return (
+    <Screen hideTitle refreshing={refreshing} onRefresh={() => void reload("refresh")}>
+      {/* Android : salutation sur un bandeau vert en dégradé, en haut de l'écran. iPhone : salutation simple. */}
+      {isAndroid ? (
+        <LinearGradient colors={["#cfeadf", colors.background]} style={{ marginHorizontal: -gutter, marginTop: -(insets.top + 8), paddingTop: insets.top + 22, paddingHorizontal: gutter, paddingBottom: 14 }}>
+          {greetingRow}
+        </LinearGradient>
+      ) : null}
+      <SyncBanner fromCache={planning?.source === "cache"} />
+      {isAndroid ? null : greetingRow}
 
       {/* Tablette : prochaine prise, journée et semaine à gauche ; rappels, traitements et retours du médecin à droite. */}
       <View className="mt-4">
@@ -107,6 +121,12 @@ export default function HomeScreen() {
                 <Text className="mt-1 text-[13px] leading-[18px] text-[#5b6e67]">{taken} prise{taken > 1 ? "s" : ""} effectuée{taken > 1 ? "s" : ""}{toAnswer.length ? ` · ${toAnswer.length} à renseigner` : ""}</Text>
               </View>
             </View>
+            {isAndroid ? (
+              <View className="mt-4 h-2 flex-row overflow-hidden rounded-full bg-[#e2f3ec]" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <View style={{ width: `${(taken / todayDoses.length) * 100}%` }} className="h-full bg-[#0a7a6a]" />
+                <View style={{ width: `${((answered - taken) / todayDoses.length) * 100}%` }} className="h-full bg-[#e5a54b]" />
+              </View>
+            ) : null}
           </Card>
         )}
 
@@ -159,8 +179,11 @@ function ReminderRow({ slot, now, last, dateLabel }: { slot: DoseSlot; now: numb
     ? missed ? { icon: { ios: "xmark.circle.fill", android: "cancel", web: "cancel" } as const, tone: "danger" as const, label: "Non pris" } : { icon: { ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" } as const, tone: "primary" as const, label: "Fait" }
     : due ? { icon: { ios: "bell.badge.fill", android: "notifications_active", web: "notifications_active" } as const, tone: "danger" as const, label: "À renseigner" }
       : { icon: { ios: "bell", android: "notifications", web: "notifications" } as const, tone: "indigo" as const, label: "À venir" };
+  // Android : bande de couleur à gauche selon le statut (vert pris, ambre à prendre, rouge non pris, gris à venir).
+  const stripe: Tone = done ? (missed ? "danger" : "primary") : due ? "accent" : "neutral";
   const row = (
     <View className="min-h-[60px] flex-row items-center gap-3 pl-4">
+      {isAndroid ? <View style={{ position: "absolute", left: 0, top: 10, bottom: 10, width: 4, borderTopRightRadius: 4, borderBottomRightRadius: 4, backgroundColor: stripe === "accent" ? "#e5a54b" : tones[stripe].fg }} /> : null}
       <IconTile name={state.icon} tone={state.tone} size={32} />
       <View className={`flex-1 flex-row items-center gap-3 py-3 pr-4 ${last ? "" : "border-b border-[#e3ebe7]"}`}>
         <Text className="w-[52px] text-[16px] font-bold text-[#13302a]" style={{ fontVariant: ["tabular-nums"] }}>{slot.localTime}</Text>

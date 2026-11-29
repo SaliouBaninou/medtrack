@@ -1,9 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import { AccessibilityInfo, ActivityIndicator, Animated, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { colors, tones, type Tone } from "./theme";
 import { haptic } from "./haptics";
 import { useResponsive } from "./responsive";
+import { ScreenTitle } from "./screen-title";
+
+/** Android reçoit ses propres finitions (Material 3) ; l'iPhone garde son style d'origine. */
+export const isAndroid = Platform.OS === "android";
 
 export type IconName = SymbolViewProps["name"];
 
@@ -11,9 +16,11 @@ export type IconName = SymbolViewProps["name"];
  * Écran défilant sous un en-tête natif. Sur iOS, `contentInsetAdjustmentBehavior="automatic"` est indispensable :
  * c'est lui qui fait passer le grand titre en titre compact au défilement.
  */
-export function Screen({ children, refreshing, onRefresh }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
+export function Screen({ children, refreshing, onRefresh, hideTitle }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void; hideTitle?: boolean }) {
   // Téléphone : pleine largeur. Tablette : marges plus larges et contenu centré (voir useResponsive).
   const { gutter, maxWidth, isTablet } = useResponsive();
+  const title = useContext(ScreenTitle);
+  if (isAndroid && title) return <AndroidScreen title={title} hideTitle={hideTitle} refreshing={refreshing} onRefresh={onRefresh}>{children}</AndroidScreen>;
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
@@ -27,6 +34,48 @@ export function Screen({ children, refreshing, onRefresh }: { children: ReactNod
   );
 }
 
+/**
+ * Android : en-tête dessiné par l'écran (l'en-tête Material standard est masqué par TabStack) : grand titre en gras,
+ * puis titre compact fixe qui apparaît au défilement. `hideTitle` : l'écran affiche son propre bandeau (accueil).
+ */
+function AndroidScreen({ title, hideTitle, children, refreshing, onRefresh }: { title: string; hideTitle?: boolean | undefined; children: ReactNode; refreshing?: boolean | undefined; onRefresh?: (() => void) | undefined }) {
+  const { gutter, maxWidth, isTablet } = useResponsive();
+  const insets = useSafeAreaInsets();
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const compactOpacity = scrollY.interpolate({ inputRange: [hideTitle ? 70 : 28, hideTitle ? 100 : 48], outputRange: [0, 1], extrapolate: "clamp" });
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <Animated.ScrollView
+        style={{ flex: 1 }}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: insets.top + (isTablet ? 12 : 8), paddingBottom: 48 }}
+        refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} colors={[colors.primary]} progressViewOffset={insets.top} /> : undefined}
+      >
+        <View style={{ width: "100%", maxWidth, alignSelf: "center" }}>
+          {hideTitle ? null : <Text accessibilityRole="header" className="mb-2 mt-4 px-1 text-[32px] font-extrabold leading-[38px] tracking-[-0.5px] text-[#13302a]">{title}</Text>}
+          {children}
+        </View>
+      </Animated.ScrollView>
+      {/* Bande de la barre d'état, puis titre compact qui apparaît au défilement. */}
+      {/* Avec un bandeau (accueil), la bande n'apparaît qu'une fois le contenu passé sous la barre d'état. */}
+      <Animated.View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: colors.background, opacity: hideTitle ? scrollY.interpolate({ inputRange: [0, 12], outputRange: [0, 1], extrapolate: "clamp" }) : 1 }} />
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{
+          position: "absolute", top: 0, left: 0, right: 0, height: insets.top + 56, paddingTop: insets.top, paddingHorizontal: gutter + 4, justifyContent: "center",
+          backgroundColor: colors.background, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.separator, opacity: compactOpacity,
+        }}
+      >
+        <Text numberOfLines={1} className="text-[20px] font-bold text-[#13302a]">{title}</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
 export function Icon({ name, size = 18, color = colors.primary }: { name: IconName; size?: number; color?: string }) {
   return <SymbolView name={name} size={size} tintColor={color} />;
 }
@@ -34,20 +83,24 @@ export function Icon({ name, size = 18, color = colors.primary }: { name: IconNa
 export function IconTile({ name, tone = "primary", size = 40 }: { name: IconName; tone?: Tone; size?: number }) {
   const palette = tones[tone];
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.28, backgroundColor: palette.bg }} className="items-center justify-center">
+    <View style={{ width: size, height: size, borderRadius: isAndroid ? size / 2 : size * 0.28, backgroundColor: palette.bg }} className="items-center justify-center">
       <Icon name={name} size={size * 0.45} color={palette.fg} />
     </View>
   );
 }
 
+/** Contour des cartes : plus marqué et teinté sur Android (Material 3), presque invisible sur iPhone. */
+const cardBorder = { borderWidth: 1, borderColor: isAndroid ? "#e1ece6" : "#f0f4f2" };
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <View className={`rounded-[22px] bg-white p-4 ${className}`} style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>{children}</View>;
+  return <View className={`${isAndroid ? "rounded-[24px]" : "rounded-[22px]"} bg-white p-4 ${className}`} style={[cardShadow, cardBorder]}>{children}</View>;
 }
 
 /** Ombre très légère, comme les cartes système. */
 export const cardShadow = Platform.select({
   ios: { shadowColor: "#0b2e27", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
-  android: { elevation: 2 },
+  // Android : ombre douce et diffuse (boxShadow) au lieu de l'élévation grise standard.
+  android: { boxShadow: "0px 3px 12px rgba(11, 46, 39, 0.07)" },
   default: {},
 });
 
@@ -64,7 +117,7 @@ export function SectionHeader({ title, action }: { title: string; action?: React
 export function ListGroup({ children, footer }: { children: ReactNode; footer?: string }) {
   return (
     <View>
-      <View className="overflow-hidden rounded-[22px] bg-white" style={[cardShadow, { borderWidth: 1, borderColor: "#f0f4f2" }]}>{children}</View>
+      <View className={`overflow-hidden ${isAndroid ? "rounded-[24px]" : "rounded-[22px]"} bg-white`} style={[cardShadow, cardBorder]}>{children}</View>
       {footer ? <Text className="mt-2 px-4 text-xs leading-[17px] text-[#5a7068]">{footer}</Text> : null}
     </View>
   );
@@ -95,11 +148,13 @@ export function ListRow({ icon, tone, title, subtitle, value, last, onPress, che
   );
 }
 
-export function Pill({ label, tone = "neutral" }: { label: string; tone?: Tone }) {
+/** Étiquette de statut. Sur Android : puce Material 3 avec une icône facultative (`icon`). */
+export function Pill({ label, tone = "neutral", icon }: { label: string; tone?: Tone; icon?: IconName }) {
   const palette = tones[tone];
   return (
-    <View style={{ backgroundColor: palette.bg }} className="rounded-full px-3 py-1">
-      <Text style={{ color: palette.fg }} className="text-[11px] font-semibold">{label}</Text>
+    <View style={{ backgroundColor: palette.bg }} className={`flex-row items-center rounded-full ${isAndroid ? "gap-1 px-2.5 py-1" : "px-3 py-1"}`}>
+      {isAndroid && icon ? <Icon name={icon} size={12} color={palette.fg} /> : null}
+      <Text style={{ color: palette.fg }} className={`${isAndroid ? "text-[12px]" : "text-[11px]"} font-semibold`}>{label}</Text>
     </View>
   );
 }
@@ -114,9 +169,12 @@ const buttonStyles: Record<ButtonVariant, { box: string; text: string; spinner: 
 
 const primaryButtonShadow = Platform.select({
   ios: { shadowColor: "#0a7a6a", shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  android: { elevation: 3 },
+  android: { boxShadow: "0px 4px 12px rgba(10, 122, 106, 0.28)" },
   default: {},
 });
+
+/** Onde d'appui Android (ripple), adaptée à la couleur du bouton. */
+const ripples: Record<ButtonVariant, string> = { primary: "rgba(255, 255, 255, 0.25)", secondary: "rgba(10, 122, 106, 0.15)", destructive: "rgba(180, 35, 24, 0.12)", plain: "rgba(10, 122, 106, 0.12)" };
 
 export function Button({ title, onPress, variant = "primary", icon, loading, disabled, compact }: {
   title: string; onPress: () => void; variant?: ButtonVariant; icon?: IconName; loading?: boolean; disabled?: boolean; compact?: boolean;
@@ -129,8 +187,11 @@ export function Button({ title, onPress, variant = "primary", icon, loading, dis
       accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
       disabled={inactive}
       onPress={() => { haptic.tap(); onPress(); }}
-      style={variant === "primary" && !inactive ? primaryButtonShadow : undefined}
-      className={`flex-row items-center justify-center gap-2 rounded-[16px] px-4 active:scale-[0.98] ${compact ? "min-h-[40px]" : "min-h-[50px]"} ${style.box} ${inactive ? "opacity-50" : ""}`}
+      style={[variant === "primary" && !inactive ? primaryButtonShadow : null, isAndroid ? { overflow: "hidden" } : null]}
+      android_ripple={{ color: ripples[variant] }}
+      className={isAndroid
+        ? `flex-row items-center justify-center gap-2 rounded-full px-5 ${compact ? "min-h-[42px]" : "min-h-[52px]"} ${style.box} ${inactive ? "opacity-50" : ""}`
+        : `flex-row items-center justify-center gap-2 rounded-[16px] px-4 active:scale-[0.98] ${compact ? "min-h-[40px]" : "min-h-[50px]"} ${style.box} ${inactive ? "opacity-50" : ""}`}
     >
       {loading ? <ActivityIndicator color={style.spinner} /> : icon ? <Icon name={icon} size={16} color={style.spinner} /> : null}
       <Text className={`text-[15px] font-bold ${style.text}`}>{title}</Text>
